@@ -424,7 +424,8 @@ class Admin extends CI_Controller {
 		EventChallengeGrade,
 		SchoolCertificateTemplate,
 		SchoolCertificateMessageTemplates,
-		Consents
+		Consents,
+		SchoolBookOrder
 	;
 
 	public function index() {

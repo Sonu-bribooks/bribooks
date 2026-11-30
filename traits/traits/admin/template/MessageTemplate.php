@@ -614,6 +614,33 @@ trait MessageTemplate {
 			'order_undelivered'       	=> $order_variables,
 			'order_delivered'         	=> $order_variables,
 
+			'school_book_order_reject' => [
+				'order_id'			=> _l('order_id'),
+				'order_code'		=> _l('order_code'),
+				'product_id'		=> _l('product_id'),
+				'comment'			=> _l('comment'),
+				'manager_id'		=> _l('manager_id'),
+			],
+
+			'school_book_order_in_review' => [
+				'order_id'			=> _l('order_id'),
+				'order_code'		=> _l('order_code'),
+				'product_id'		=> _l('product_id'),
+				'comment'			=> _l('comment'),
+				'manager_id'		=> _l('manager_id'),
+			],
+
+			'school_book_order_accept' => [
+				'order_id'			=> _l('order_id'),
+				'order_code'		=> _l('order_code'),
+				'product_id'		=> _l('product_id'),
+				'manager_id'		=> _l('manager_id'),
+			],
+
+			'school_book_order_created' => [
+				'order_id'			=> _l('order_id'),
+				'order_code'		=> _l('order_code'),
+			],
 		];
 
 		return $variables[$code] ?? [];

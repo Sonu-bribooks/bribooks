@@ -71,11 +71,11 @@ trait LeagueAward {
                         $message    = _l(sprintf('Congratulations! You have earned %s', $award['rank']));
                     } else {
                         
-                        $target_info = $this->league_award_model->getRankByPosition($challenge_info['event_id'], $challenge_info['id'], $min_rank, 'user_rank_general');
-                        if (!empty($target_info)) {
+                        $top_rank_method =  sprintf('get%sTopRank', ucfirst($type));
+						$target_score = $this->ranking_lib->{$top_rank_method}($min_rank, $user_rank);
 
-                            $target_score = (int)$target_info['score'];
-                            $remaining = max(0, $target_score - $user_sold_count);
+						if (!empty($target_score)) {
+							$remaining 		= max(0, ((int)$target_score - $user_sold_count) + 1);
 
                             if ($remaining > 0) {
 

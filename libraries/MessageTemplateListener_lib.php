@@ -366,4 +366,98 @@ final class MessageTemplateListener_lib {
 			'data'				=> $payload,
 		]);
 	}
+
+	public static function schoolBookOrderAccept(...$params) {
+		list($data) = $params;
+
+		log_kb([
+			'Event::schoolBookOrderAccept' => [$params, $data]
+		]);
+
+		if (empty($data['email'])) return;
+
+		$CI =& get_instance();
+
+		$CI->load->model('Alert_model');
+
+		$CI->Alert_model->genericMessageTemplate([
+			'id'			  	=> $data['order_id'],
+			'code'				=> 'school_book_order_accept',
+			'email'		   		=> $data['email'],
+			'mobile'		  	=> $data['mobile'] ?? '',
+			'site_id'			=> 1,
+			'includes'			=> ['email'],
+			'data'				=> $data['data'],
+		]);
+	}
+
+	public static function schoolBookOrderReject(...$params) {
+		list($data) = $params;
+
+		log_kb([
+			'Event::schoolBookOrderReject' => [$params, $data]
+		]);
+
+		if (empty($data['email'])) return;
+
+		$CI =& get_instance();
+
+		$CI->load->model('Alert_model');
+
+		$CI->Alert_model->genericMessageTemplate([
+			'id'			  	=> $data['order_id'],
+			'code'				=> 'school_book_order_reject',
+			'email'		   		=> $data['email'],
+			'mobile'		  	=> $data['mobile'] ?? '',
+			'site_id'			=> 1,
+			'includes'			=> ['email'],
+			'data'				=> $data['data'],
+		]);
+	}
+
+	public static function schoolBookOrderCreated(...$params) {
+		list($data) = $params;
+
+		log_kb([
+			'Event::schoolBookOrderCreated' => [$params, $data]
+		]);
+
+		if (empty($data['email'])) return;
+
+		$CI =& get_instance();
+
+		$CI->load->model('Alert_model');
+
+		$CI->Alert_model->genericMessageTemplate([
+			'id'			  	=> $data['order_id'],
+			'code'				=> 'school_book_order_created',
+			'email'		   		=> $data['email'],
+			'mobile'		  	=> $data['mobile'] ?? '',
+			'site_id'			=> 1,
+			'data'				=> $data['data'],
+		]);
+	}
+
+	public static function schoolBookOrderInReview(...$params) {
+		list($data) = $params;
+
+		log_kb([
+			'Event::schoolBookOrderInReview' => [$params, $data]
+		]);
+
+		if (empty($data['email'])) return;
+
+		$CI =& get_instance();
+
+		$CI->load->model('Alert_model');
+
+		$CI->Alert_model->genericMessageTemplate([
+			'id'			  	=> $data['order_id'],
+			'code'				=> 'school_book_order_in_review',
+			'email'		   		=> $data['email'],
+			'mobile'		  	=> $data['mobile'] ?? '',
+			'site_id'			=> 1,
+			'data'				=> $data['data'],
+		]);
+	}
 }

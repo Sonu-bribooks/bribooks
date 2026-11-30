@@ -528,7 +528,7 @@ if (!function_exists('_render_column')) {
 						!empty($action['type'])
 						&& $action['type'] === 'confirm'
 					) {
-						$actions[] = sprintf('
+						$actions[$action['key']] = sprintf('
 						<li>
 							<a
 								class="dropdown-item"
@@ -542,7 +542,7 @@ if (!function_exists('_render_column')) {
 						!empty($action['type'])
 						&& $action['type'] === 'confirm_ajax'
 					) {
-						$actions[] = sprintf('
+						$actions[$action['key']] = sprintf('
 						<li>
 							<a
 								class="dropdown-item"
@@ -556,7 +556,7 @@ if (!function_exists('_render_column')) {
 						!empty($action['type'])
 						&& $action['type'] === 'comment_box'
 					) {
-						$actions[] = sprintf('
+						$actions[$action['key']] = sprintf('
 							<li>
 								<a
 									class="dropdown-item"
@@ -578,7 +578,7 @@ if (!function_exists('_render_column')) {
 						!empty($action['type'])
 						&& $action['type'] === 'status'
 					) {
-						$actions[] = sprintf('
+						$actions[$action['key']] = sprintf('
 						<li>
 							<a
 								class="dropdown-item"
@@ -592,7 +592,7 @@ if (!function_exists('_render_column')) {
 						!empty($action['type'])
 						&& ($action['type'] === 'modal' || $action['type'] === 'callback')
 					) {
-						$actions[] = sprintf('
+						$actions[$action['key']] = sprintf('
 						<li>
 							<a
 								class="dropdown-item"
@@ -605,7 +605,7 @@ if (!function_exists('_render_column')) {
 						</li>
 						', $action['key'], $action['url'], $action['callback'], _l($action['key']));
 					} else {
-						$actions[] = sprintf('
+						$actions[$action['key']] = sprintf('
 						<li>
 							<a
 								class="dropdown-item"
@@ -619,7 +619,16 @@ if (!function_exists('_render_column')) {
 					'data'		=> 'actions',
 					'render'	=> sprintf('(function(data, type) {
 						if (type === \'display\') {
-							let status = parseInt(data.status) === 1 ? "%s" : "%s"
+							let status = Number(data.status) === 1 ? "%s" : "%s";
+							const hide = new Set(data?.hide ?? []);
+							const actions = %s;
+							const action_data = Object.entries(actions)
+								.filter(([key]) => !hide.has(key))
+								.map(([, html]) => html
+									.replaceAll(\'${data.id}\', String(data.id))
+									.replaceAll(\'${status}\', status)
+								)
+								.join("");
 							return `
 							<div class="dropright dropright">
 								<button
@@ -633,13 +642,13 @@ if (!function_exists('_render_column')) {
 								</button>
 
 								<ul class="dropdown-menu">
-									%s
+									${action_data}
 								</ul>
 							</div>`
 						}
 
 						return data;
-					})', _l('mark_inactive'), _l('mark_active'), implode("\n", $actions))
+					})', _l('mark_inactive'), _l('mark_active'), json_encode($actions))
 				];
 			} else {
 				foreach ($v as $c) {

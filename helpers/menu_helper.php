@@ -116,14 +116,33 @@ if (!function_exists('get_navigation_menus')) {
 		$menus[]	= [
 			'key'	=> 'school_orders',
 			'icon'	=> 'fas fa-school',
-			'name'	=> _l('school_orders'),
+			'name'	=> _l('school_letters'),
 			'url'	=> '#',
 			'roles'	=> [],
 			'childs'=> [
 				[
 					'key'	=> 'school_orders',
-					'name'	=> _l('school_orders'),
+					'name'	=> _l('school_letters'),
 					'url'	=> 'admin/school_orders',
+				],
+			],
+		];
+		$menus[]	= [
+			'key'	=> 'school_book_orders',
+			'icon'	=> 'fas fa-book-open',
+			'name'	=> _l('school_book_orders'),
+			'url'	=> '#',
+			'roles'	=> [],
+			'childs'=> [
+				[
+					'key'	=> 'school_book_order',
+					'name'	=> _l('school_book_order'),
+					'url'	=> 'admin/school_book_order',
+				],
+				[
+					'key'	=> 'school_book_order_settings',
+					'name'	=> _l('school_book_order_setting'),
+					'url'	=> 'admin/school_book_order_settings',
 				],
 			],
 		];

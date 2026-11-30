@@ -38,6 +38,12 @@ CI_Events::on('author_royalty', 'EventListener_lib::authorRoyalty');
 CI_Events::on('isbn_allotment', 'EventListener_lib::isbnAllotment');
 CI_Events::on('tnc_user_image', 'EventListener_lib::tncUserImage');
 
+//school book order
+CI_Events::on('school_book_order_accept', 'MessageTemplateListener_lib::schoolBookOrderAccept');
+CI_Events::on('school_book_order_reject', 'MessageTemplateListener_lib::schoolBookOrderReject');
+CI_Events::on('school_book_order_in_review', 'MessageTemplateListener_lib::schoolBookOrderInReview');
+CI_Events::on('school_book_order_created', 'MessageTemplateListener_lib::schoolBookOrderCreated');
+
 // Subscription
 CI_Events::on('subscription_payment_created', 'EventListener_lib::subscriptionPaymentCreated');
 
