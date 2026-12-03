@@ -1898,5 +1898,16 @@
     "school_book_order_in_review": "School book order in review",
     "school_book_order_created": "School book order created",
     "product_id": "Product id",
-    "manager_id": "Manager id"
+    "manager_id": "Manager id",
+    "school_book_order_product_-_total_books:_2_|_accepted:_2_|_rejected:_0_|_pending:_0": "School book order product - total books: 2 | accepted: 2 | rejected: 0 | pending: 0",
+    "school_book_order_product_-_total_books:_2_|_accepted:_0_|_rejected:_0_|_pending:_2": "School book order product - total books: 2 | accepted: 0 | rejected: 0 | pending: 2",
+    "school_book_order_product_-_total_books:_2_|_accepted:_1_|_rejected:_0_|_pending:_1": "School book order product - total books: 2 | accepted: 1 | rejected: 0 | pending: 1",
+    "school_book_order_is_confirmed": "school book order is confirmed",
+    "order_acceptance": "Order acceptance",
+    "please_review_all_school_order_book": "Please review all school order book",
+    "order_transfer": "Order transfer",
+    "transfer": "Transfer",
+    "accept_order": "Accept order",
+    "the_{field}_field_must_be_at_least_{param}_characters_in_length.": "The {field} field must be at least {param} characters in length.",
+    "invalid_comment": "invalid comment"
 }

@@ -78,7 +78,14 @@
 	<div class="col-xl-12">
 		<div class="card">
 			<div class="card-body">
-				<h4 class="mb-3 header-title"><?=$page_title ?></h4>
+				<div class="d-flex justify-content-between align-items-center mb-3">
+					<h4 class="header-title m-0"><?=$page_title ?></h4>
+					<?php if (!empty($realtime)) { ?>
+						<div id="realtime" class="font-13">
+							<?=$realtime ?>
+						</div>
+					<?php } ?>
+				</div>
 
 				<?php if (!empty($navs)) { ?>
 				<ul class="nav nav-tabs" role="tablist">
@@ -137,7 +144,13 @@ $(function() {
 		serverSide: true,
 		order: [[ 0, 'desc' ]],
 		columns: columns
-	})
+	});
+
+	table.on('xhr.dt', function(e, settings, json, xhr) {
+		if (json && json.realtime) {
+			$('#realtime').html(json.realtime);
+		}
+	});
 });
 </script>
 <?php if (!empty($is_auto_reload)) { ?>

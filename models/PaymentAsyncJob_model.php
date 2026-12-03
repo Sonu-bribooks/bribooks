@@ -25,6 +25,7 @@ class PaymentAsyncJob_model extends CI_Model {
 		$this->load->library('Subscription_lib');
 		$this->subscription_lib->useShippingCredit($order_id);
 
+		self::_processSchoolBookOrder($order_id);
 		self::_esclateOrder($order_id);
 
 		$this->load->library('Dropshipper_lib');
@@ -32,8 +33,6 @@ class PaymentAsyncJob_model extends CI_Model {
 
 		self::confirmOrder($order_id);
 		// move to async
-
-		self::_processSchoolBookOrder($order_id);
 
 		self::_generateCertificateAndMedallion($order_id);
 	}
@@ -135,7 +134,8 @@ class PaymentAsyncJob_model extends CI_Model {
 		$order_info = $this->order_model->get($order_id);
 
 		if (empty($order_info)) return;
-		if ($order_info['order_type'] != 1) return;
+		if (!in_array($order_info['status'], [ORDER_STATUS['new'], ORDER_STATUS['escalated']])) return;
+		if (!in_array($order_info['order_type'], [1, 2])) return;
 
 		$user_info = $this->user_model->get($order_info['user_id']);
 

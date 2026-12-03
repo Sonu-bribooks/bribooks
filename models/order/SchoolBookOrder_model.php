@@ -14,7 +14,16 @@ class SchoolBookOrder_model extends CI_Model {
 	}
 
 	public function get_all($data = []) {
-		$this->db->select('school_book_order.*, users.first_name, users.last_name, users.email, users.mobile, order.currency_symbol, order.total, order.weight');
+		$this->db->select('
+			school_book_order.*,
+			users.first_name,
+			users.last_name,
+			users.email,
+			users.mobile,
+			order.currency_symbol,
+			order.total,
+			order.weight
+		');
 
 		if (isset($data['order_id'])) {
 			$this->db->where('school_book_order.order_id', (int)$data['order_id']);
@@ -25,40 +34,24 @@ class SchoolBookOrder_model extends CI_Model {
 		}
 
 		if (isset($data['status'])) {
-			
-            if ((int)$data['status'] == 2) {
-
-                $this->db->where("
-                    EXISTS (
-                        SELECT 1
-                        FROM school_book_order_product sbop
-                        INNER JOIN (
-                            SELECT order_id, product_id, MAX(id) AS latest_id
-                            FROM school_book_order_product
-                            GROUP BY order_id, product_id
-                        ) latest
-                        ON latest.latest_id = sbop.id
-                        WHERE sbop.order_id = school_book_order.order_id
-                        AND sbop.status = 2
-                    )
-                ", NULL, FALSE);
-
-            } else {
-               $this->db->where('school_book_order.status', (int)$data['status']);
-            }
+			if ($data['status'] == 1) {
+				$this->db->where_in('school_book_order.status', [1, 3]);
+			} else {
+				$this->db->where('school_book_order.status', (int)$data['status']);
+			}
 		}
 
 		if (!empty($data['search'])) {
 			$this->db->group_start();
-			$this->db->or_like('school_book_order.order_id', $data['search'], 'both');
-			$this->db->or_like('users.email', $data['search'], 'both');
-			$this->db->or_like('users.mobile', $data['search'], 'both');
-			$this->db->or_like('school_book_order.order_code', $data['search'], 'both');
+			$this->db->like('school_book_order.order_id', $data['search']);
+			$this->db->or_like('users.email', $data['search'], 'after');
+			$this->db->or_like('users.mobile', $data['search'], 'after');
+			$this->db->or_like('school_book_order.order_code', $data['search'], 'after');
 			$this->db->group_end();
 		}
 
-		$this->db->join('order', 'order.id = school_book_order.order_id', 'left');
-		$this->db->join('users', 'users.id = order.user_id', 'left');
+		$this->db->join('order', 'order.id = school_book_order.order_id');
+		$this->db->join('users', 'users.id = order.user_id');
 
 		$this->db->from('school_book_order');
 
@@ -77,6 +70,7 @@ class SchoolBookOrder_model extends CI_Model {
 		}
 
 		$sort_data = [
+			'school_book_order.id',
 			'school_book_order.date_added',
 			'school_book_order.date_modified',
 		];
@@ -84,7 +78,7 @@ class SchoolBookOrder_model extends CI_Model {
 		if (isset($data['sort']) && in_array($data['sort'], $sort_data)) {
 			$sort = $data['sort'];
 		} else {
-			$sort = 'school_book_order.date_added';
+			$sort = 'school_book_order.id';
 		}
 
 		if (isset($data['order']) && ($data['order'] == 'ASC')) {
@@ -104,9 +98,7 @@ class SchoolBookOrder_model extends CI_Model {
 			'date_modified'	=> date('Y-m-d H:i:s'),
 		]);
 
-		$rejected_book_id = $this->db->insert_id();
-
-		return $rejected_book_id;
+		return $this->db->insert_id();
 	}
 
 	public function edit($id = 0, $data = []) {
@@ -116,7 +108,15 @@ class SchoolBookOrder_model extends CI_Model {
 		]);
 	}
 
-    public function updateByOrderId($order_id = 0, $data = []) {
+	public function getByOrderId($order_id = 0) {
+		$this->db->select('*');
+
+		$this->db->where('school_book_order.order_id', (int)$order_id);
+
+		return $this->db->get('school_book_order')->row_array();
+	}
+
+	public function updateByOrderId($order_id = 0, $data = []) {
 		$this->db->where('order_id', (int)$order_id);
 		$this->db->update('school_book_order', $data + [
 			'date_modified'	=> date('Y-m-d H:i:s'),

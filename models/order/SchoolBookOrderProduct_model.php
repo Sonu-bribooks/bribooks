@@ -14,13 +14,19 @@ class SchoolBookOrderProduct_model extends CI_Model {
 	}
 
 	public function get_all($data = []) {
-		$this->db->select('school_book_order_product.*, users.first_name, users.last_name, users.email, users.mobile');
+		$this->db->select('
+			school_book_order_product.*,
+			users.first_name,
+			users.last_name,
+			users.email,
+			users.mobile
+		');
 
 		if (isset($data['order_id'])) {
 			$this->db->where('school_book_order_product.order_id', (int)$data['order_id']);
 		}
-        
-        if (isset($data['product_id'])) {
+
+		if (isset($data['product_id'])) {
 			$this->db->where('school_book_order_product.product_id', (int)$data['product_id']);
 		}
 
@@ -30,15 +36,15 @@ class SchoolBookOrderProduct_model extends CI_Model {
 
 		if (!empty($data['search'])) {
 			$this->db->group_start();
-			$this->db->or_like('school_book_order_product.order_id', $data['search'], 'both');
-			$this->db->or_like('users.email', $data['search'], 'both');
-			$this->db->or_like('users.mobile', $data['search'], 'both');
-			$this->db->or_like('school_book_order_product.product_id', $data['search'], 'both');
+			$this->db->like('school_book_order_product.order_id', $data['search'], 'after');
+			$this->db->or_like('users.email', $data['search'], 'after');
+			$this->db->or_like('users.mobile', $data['search'], 'after');
+			$this->db->or_like('school_book_order_product.product_id', $data['search'], 'after');
 			$this->db->group_end();
 		}
 
-		$this->db->join('order', 'order.id = school_book_order_product.order_id', 'left');
-		$this->db->join('users', 'users.id = order.user_id', 'left');
+		$this->db->join('order', 'order.id = school_book_order_product.order_id');
+		$this->db->join('users', 'users.id = order.user_id');
 
 		$this->db->from('school_book_order_product');
 
@@ -57,6 +63,7 @@ class SchoolBookOrderProduct_model extends CI_Model {
 		}
 
 		$sort_data = [
+			'school_book_order_product.id',
 			'school_book_order_product.date_added',
 			'school_book_order_product.date_modified',
 		];
@@ -64,7 +71,7 @@ class SchoolBookOrderProduct_model extends CI_Model {
 		if (isset($data['sort']) && in_array($data['sort'], $sort_data)) {
 			$sort = $data['sort'];
 		} else {
-			$sort = 'school_book_order_product.date_added';
+			$sort = 'school_book_order_product.id';
 		}
 
 		if (isset($data['order']) && ($data['order'] == 'ASC')) {
@@ -84,9 +91,7 @@ class SchoolBookOrderProduct_model extends CI_Model {
 			'date_modified'	=> date('Y-m-d H:i:s'),
 		]);
 
-		$rejected_book_id = $this->db->insert_id();
-
-		return $rejected_book_id;
+		return $this->db->insert_id();
 	}
 
 	public function edit($id = 0, $data = []) {
@@ -96,46 +101,50 @@ class SchoolBookOrderProduct_model extends CI_Model {
 		]);
 	}
 
-    public function getLastRecord($product_id, $order_id) {
-        return $this->db
-            ->select('id, order_id, user_id, product_id, status, comment, date_added')
-            ->from('school_book_order_product')
-            ->where('order_id', (int)$order_id)
-            ->where('product_id', (int)$product_id)
-            ->order_by('id', 'DESC')
-            ->limit(1)
-            ->get()
-            ->row_array();
-    }
+	public function getLastRecord($product_id, $order_id) {
+		return $this->db
+			->select('id, order_id, user_id, product_id, status, comment, date_added')
+			->from('school_book_order_product')
+			->where('order_id', (int)$order_id)
+			->where('product_id', (int)$product_id)
+			->order_by('id', 'DESC')
+			->limit(1)
+			->get()
+			->row_array();
+	}
 
-    public function areAllProductsAccepted($order_id) {
-        $this->db->select('
-            p.product_id,
-            (
-                SELECT sp.status
-                FROM school_book_order_product sp
-                WHERE sp.order_id = p.order_id
-                AND sp.product_id = p.product_id
-                ORDER BY sp.id DESC
-                LIMIT 1
-            ) AS latest_status
-        ', FALSE);
+	public function getOrderReviewSummary($order_id) {
+		$this->load->model('order/Order_model', 'order_model');
+		$products = $this->order_model->getProducts($order_id);
 
-        $this->db->from('order_product p');
-        $this->db->where('p.order_id', $order_id);
+		$summary = [
+			'total'		=> count($products ?? []),
+			'accepted' 	=> 0,
+			'rejected' 	=> 0,
+			'pending'  	=> 0,
+		];
 
-        $products = $this->db->get()->result_array();
+		if (empty($products)) {
+			return $summary;
+		}
 
-        if (empty($products)) {
-            return false;
-        }
+		foreach ($products as $product) {
+			$last_record = $this->getLastRecord($product['product_id'], $order_id);
 
-        foreach ($products as $product) {
-            if ((int)$product['latest_status'] !== 1) {
-                return false;
-            }
-        }
+			if (empty($last_record) || (int)$last_record['status'] === 0) {
+				$summary['pending']++;
+			} elseif ((int)$last_record['status'] === 1) {
+				$summary['accepted']++;
+			} elseif ((int)$last_record['status'] === 2) {
+				$summary['rejected']++;
+			}
+		}
 
-        return true;
-    }
+		return $summary;
+	}
+
+	public function areAllProductsAccepted($order_id) {
+		$summary = $this->getOrderReviewSummary($order_id);
+		return ($summary['total'] > 0 && $summary['accepted'] === $summary['total']);
+	}
 }
