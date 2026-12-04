@@ -1909,5 +1909,19 @@
     "transfer": "Transfer",
     "accept_order": "Accept order",
     "the_{field}_field_must_be_at_least_{param}_characters_in_length.": "The {field} field must be at least {param} characters in length.",
-    "invalid_comment": "invalid comment"
+    "invalid_comment": "invalid comment",
+    "administrator": "Administrator",
+    "what_do_you_want_to_learn": "What do you want to learn",
+    "online_courses": "Online courses",
+    "explore_a_variety_of_fresh_topics": "Explore a variety of fresh topics",
+    "expert_instruction": "Expert instruction",
+    "find_the_right_course_for_you": "Find the right course for you",
+    "lifetime_access": "Lifetime access",
+    "learn_on_your_schedule": "Learn on your schedule",
+    "top_courses": "Top courses",
+    "top": "Top",
+    "latest_courses": "Latest courses",
+    "add_to_cart": "Add to cart",
+    "added_to_cart": "Added to cart",
+    "test_view": "Test view"
 }

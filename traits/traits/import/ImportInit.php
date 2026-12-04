@@ -299,6 +299,7 @@ trait ImportInit {
 		];
 
 		$this->columns['author_calendar'] = [
+			'layout',
 			'year',
 			'user_id',
 			'book_id',
@@ -421,6 +422,9 @@ trait ImportInit {
 			'quantity',
 			'front_page',
 			'back_page',
+			'color',
+			'x',
+			'y',
 		];
 
 		$this->default_values['student'] = [
@@ -682,6 +686,7 @@ trait ImportInit {
 		];
 
 		$this->default_values['author_calendar'] = [
+			'layout (Integer)',
 			date('Y'),
 			'user_id (Integer)',
 			'book_id (Integer)',
@@ -804,6 +809,9 @@ trait ImportInit {
 			'0(required)',
 			'front_page_url',
 			'back_page_url',
+			'#fff',
+			'50',
+			'38',
 		];
 
 

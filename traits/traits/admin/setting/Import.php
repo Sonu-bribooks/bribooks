@@ -130,11 +130,12 @@ trait Import {
 	// 	echo implode('<br>', $hrefs);
 	// }
 
-	public function download_attachment($job_id = 0, $type = 'giftcard') {
+	public function download_attachment($job_id = 0, $type = 'authorcalendar') {
 		$hrefs = [];
+		$type = 'author_calender';
 
 		// Local folder ka path jahan zip save ki gayi hai
-		$local_folder = FCPATH . 'uploads/gift_cards/';
+		$local_folder = FCPATH . 'uploads/' . $type .'/';
 
 		if (is_dir($local_folder)) {
 			// Folder ke andar ki saari files ko scan karein
@@ -149,7 +150,7 @@ trait Import {
 				// Agar aapko sirf specific job_id ki zip dikhani hai, toh yahan condition laga sakte hain
 				// Filhal yeh folder ki saari zip files ke links dikha dega
 				
-				$file_url = base_url('uploads/gift_cards/' . $file);
+				$file_url = base_url('uploads/' . $type . '/' . $file);
 
 				$hrefs[] = vsprintf('<a href="%s" download>%s</a>', [
 					$file_url,
@@ -159,7 +160,7 @@ trait Import {
 		}
 
 		if (empty($hrefs)) {
-			echo "No local zip files found in uploads/gift_cards/.";
+			echo "No local zip files found in uploads/" . $type . "/.";
 		} else {
 			echo implode('<br><br>', $hrefs);
 		}

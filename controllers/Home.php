@@ -521,4 +521,25 @@ class Home extends CI_Controller {
 
 		pr($books, 1);
 	}
+
+	public function testView() {
+		$data['page_name'] 	= 'test_view';
+		$data['page_title'] = _l('test_view');
+
+		$data['front_page'] = 'https://media.bribooks.com/public/EventGallery/calender_nyaf/front_cover_1188x1944.png';
+		$data['author_name'] = 'Sonu 7utyehinsdkj dh';
+		$data['cover_image'] = 'https://media.bribooks.com/public/AuthorCoverImages/user_cover_6910aa70d1c31_b0_v1604392.png';
+		$data['book_name'] = 'book_name dddjfjfk dskls';
+		$data['author_image'] = 'https://media.bribooks.com/public/AuthorImages/author_6910ac4fef4be_0_1604392.png';
+		$data['book_id'] = 'book_idfdsfasdfdasf';
+		$data['layout'] = 2;
+		$data['page_1'] = 'https://media.bribooks.com/public/EventGallery/Author-Calendar/2027/calendar_1.png';
+		$data['page_2'] = 'https://media.bribooks.com/public/EventGallery/Author-Calendar/2027/calendar_2.png';	
+		$data['page_3'] = 'https://media.bribooks.com/public/EventGallery/Author-Calendar/2027/calendar_3.png';	
+		$data['page_4'] = 'https://media.bribooks.com/public/EventGallery/Author-Calendar/2027/calendar_4.png';	
+		$data['page_5'] = 'https://media.bribooks.com/public/EventGallery/Author-Calendar/2027/calendar_5.png';	
+		$data['page_6'] = 'https://media.bribooks.com/public/EventGallery/Author-Calendar/2027/calendar_6.png';	
+
+		$this->load->view('common/author_calendar/2', $data);
+	}
 }

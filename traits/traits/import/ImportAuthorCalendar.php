@@ -11,6 +11,7 @@ trait ImportAuthorCalendar {
 		$headers = [];
 		$front_page = $page_1 = $page_2 = $page_3 = $page_4 = $page_5 = $page_6 = null;
 		$start	 = $end = null;
+		$layout = 2;
 
 		foreach ($rows as $index => $row) {
 			$data = array_combine(array_keys($map), array_map(function($i) use($row) {
@@ -26,6 +27,10 @@ trait ImportAuthorCalendar {
 			}
 
 			$end = $index;
+
+			log_kb([
+				'IMPORT_AUTHOR_CALENDAR_ROW' => ['row' => $row, 'data' => $data]
+			]);
 
 			if (!empty($data['front_page'])) {
 				$front_page = $data['front_page'];
@@ -80,6 +85,14 @@ trait ImportAuthorCalendar {
 			} else {
 				if (!empty($page_6)) {
 					$data['page_6'] = $page_6;
+				}
+			}
+
+			if (!empty($data['layout'])) {
+				$layout = $data['layout'];
+			} else {
+				if (!empty($layout)) {
+					$data['layout'] = $layout;
 				}
 			}
 
@@ -151,6 +164,8 @@ trait ImportAuthorCalendar {
 				continue;
 			}
 
+			log_kb(['IMPORT_AUTHOR_CALENDAR_BOOK_before_generation' => ['data' => $data]]);
+
 			self::_generateAuthorCalendar(array_merge($row, $data), $index);
 
 			$uploaded++;
@@ -158,16 +173,36 @@ trait ImportAuthorCalendar {
 			// break;
 		}
 
-		$this->s3_lib->setBucket('bbpdfenginefiles');
+		// $this->s3_lib->setBucket('bbpdfenginefiles');
+		// $zip_data = $this->zip->get_zip();
+
+		// if (!empty($zip_data)) {
+		// 	$s3_filename = $this->s3_lib->putData(
+		// 		sprintf('authorcalendar_%s_%s.zip', $start, $end),
+		// 		sprintf('%sauthorcalendar_%s/%s', (ENVIRONMENT === 'production' ? '' : 'test'), date('Y'), $job_id),
+		// 		$zip_data,
+		// 		false
+		// 	);
+		// }
+
 		$zip_data = $this->zip->get_zip();
 
-		if (!empty($zip_data)) {
-			$s3_filename = $this->s3_lib->putData(
-				sprintf('authorcalendar_%s_%s.zip', $start, $end),
-				sprintf('%sauthorcalendar_%s/%s', (ENVIRONMENT === 'production' ? '' : 'test'), date('Y'), $job_id),
-				$zip_data,
-				false
-			);
+        if (!empty($zip_data)) {
+            // Folder path define karein jahan zip save karni hai (e.g., project ke root ya public folder me)
+            $local_folder = FCPATH . 'uploads/author_calender/'; 
+            
+            // Agar folder nahi hai toh auto-create kar dega
+            if (!is_dir($local_folder)) {
+                mkdir($local_folder, 0777, true);
+            }
+
+            $local_filename = sprintf('author_calendar_%s_%s_%s.zip', date('Y'), $data['book_id'], uniqid());
+            $full_path = $local_folder . $local_filename;
+
+            // ZIP file ko local disk par write karein
+            file_put_contents($full_path, $zip_data);
+            
+            log_kb(['LOCAL_ZIP_SAVED' => $full_path]);
 		}
 
 		self::_updateCompleted($job_id);
@@ -179,9 +214,22 @@ trait ImportAuthorCalendar {
 	}
 
 	public function _generateAuthorCalendar($data = [], $index = 0) {
+		// if ((int)($data['layout'] ?? 2) === 2) {
+		// 	$data['width'] 	= 432;
+		// 	$data['height'] = 648;
+		// } else {
+		// 	$data['width'] 	= (5.5 + 0.19685) * 72;
+		// 	$data['height'] = (9 + 0.19685) * 72;
+		// }
+
 		$data['width'] 	= (5.5 + 0.19685) * 72;
 		$data['height'] = (9 + 0.19685) * 72;
-		$html 			= $this->load->view(sprintf('common/author_calendar/index'), $data, true);
+
+		log_kb([
+            'IMPORT_AUTHOR_CALENDAR_BOOK' => ['data' => $data]
+        ]);
+
+		$html 			= $this->load->view(sprintf('common/author_calendar/%d', $data['layout']), $data, true);
 
 		// echo $html; die;
 
@@ -205,10 +253,15 @@ trait ImportAuthorCalendar {
 		$dompdf->render();
 		$pdf_data = $dompdf->output();
 
-		$filename = vsprintf('author_calendar_%s_%s.pdf', [
+		$filename = vsprintf('author_calendar_%s_%s_%s.pdf', [
 			date('Y'),
 			$data['book_id'],
+			rand(1000, 9999),
 		]);
+
+		log_kb([
+            'IMPORT_AUTHOR_CALENDAR_FILE' => ['file' => $filename]
+        ]);
 
 		$this->zip->add_data($filename, $pdf_data);
 	}
