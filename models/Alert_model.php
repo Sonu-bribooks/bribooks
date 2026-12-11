@@ -83,11 +83,9 @@ class Alert_model extends CI_Model {
 		RoyaltyAlert,
 		IsbnAssignAlert,
 		PrinterAlert,
-		AuthorAlert,
 		CustomThemeAlert,
 		CustomCoverAlert,
 		DonationAlert,
-		SCAuthorAlert,
 		EventAlert,
 		DirectShipmentsAlert,
 		AmazonKdpOrderAlert,
@@ -117,8 +115,7 @@ class Alert_model extends CI_Model {
 		AcknowledgeAlert,
 		BMMessageTemplateAlert,
 		AmazonOrderRankAlert,
-		HallOfFameAlert,
-		SchoolCertififcateMessageAlert
+		HallOfFameAlert
 	;
 
 	public function email($to, $subject, $message, $cc = NULL, $bcc = NULL, $attachment = NULL, $sender = NULL, $sender_name = 'BriBooks', $reply_to = 'support@bribooks.com', $headers = []) {
@@ -145,7 +142,6 @@ class Alert_model extends CI_Model {
 			$mail->SMTPSecure 	= get_settings('smtp_crypto') ?? 'tls';
 			$mail->Port	   		= get_settings('smtp_port');
 
-			
 			//Recipients
 			$mail->setFrom($sender, ($sender_name ?? get_settings('system_name')));
 			$mail->addAddress($to);
@@ -189,26 +185,12 @@ class Alert_model extends CI_Model {
 				}
 
 				foreach ($attachment as $key => $value) {
-					log_kb([
-						'AlertModel::Email::ATTACHMENT_FILE' => [
-							'value' => $value,
-							'exists' => file_exists($value),
-							'size' => file_exists($value) ? filesize($value) : 0,
-						]
-					]);
 					if (strpos($value, 'http') === 0) {
 						$file_content = file_get_contents($value);
 						$filename = basename(parse_url($value, PHP_URL_PATH));
 						$mail->addStringAttachment($file_content, $filename);
 					} else {
 						$mail->addAttachment($value);
-						log_kb([
-							'AlertModel::Email::ATTACHMENT_ADDED' => [
-								'file' => $value,
-								'exists' => file_exists($value),
-								'size' => filesize($value),
-							]
-						]);
 					}
 				}
 			}
@@ -220,9 +202,8 @@ class Alert_model extends CI_Model {
 			$mail->Body		= $message;
 			$mail->AltBody 	= $subject;
 
-			log_kb(['AlertModel::Email' => $mail]);
 			$mail->send();
-		
+
 			update_thirdparty_status(EMAIL_SERVICE, true, '');
 
 			return true;
@@ -276,7 +257,7 @@ class Alert_model extends CI_Model {
 			$error		= $response['error_text'] ?? '';
 		}
 
-		log_message('KB', 'SMS=>' . print_r($response, 1) . ' Mobile=>' . $mobile . ' Message=>' . $message);
+		log_message('KB', 'SMS::Response=>' . print_r($response, 1) . ' Mobile=>' . $mobile . ' Message=>' . $message . 'Gateway=>' . $gateway);
 
 		update_thirdparty_status($gateway, $status, $error);
 
@@ -329,7 +310,7 @@ class Alert_model extends CI_Model {
 
 		$response = _curl($url, [], 'GET', []);
 
-		log_kb([compact('mobile', 'message', 'output', 'response', 'otp')]);
+		log_kb(['twoFactor' => [compact('mobile', 'message', 'output', 'response', 'otp')]]);
 
 		return $response;
 	}
@@ -340,7 +321,7 @@ class Alert_model extends CI_Model {
 			preg_match_all('!\d+!', $message, $matches);
 
 			if (!empty($otp = trim($matches[0][0]))) {
-				$response = self::vonage_verify_otp($mobile, $otp, 'BriBooks', 180);
+				$response = self::_vonageVerifyOtp($mobile, $otp, 'BriBooks', 180);
 				return $response;
 			}
 
@@ -351,8 +332,8 @@ class Alert_model extends CI_Model {
 			'to'		=> $mobile,
 			'text'		=> $message,
 			'from'		=> '18334298227',
-			'api_key'	=> '',
-			'api_secret'=> '',
+			'api_key'	=> '9b1eccf1',
+			'api_secret'=> 'ar21e0sCHg4c3m7b',
 		];
 
 		$response = _curl('https://rest.nexmo.com/sms/json', $payload, 'POST', [], 'form-data');
@@ -392,7 +373,7 @@ class Alert_model extends CI_Model {
 		return $response;
 	}
 
-	private function vonage_verify_otp($mobile, $otp, $brand_name = 'BriBooks', $expiry = 180) {
+	private function _vonageVerifyOtp($mobile, $otp, $brand_name = 'BriBooks', $expiry = 180) {
 		if (!empty($mobile) &&
 			strlen($mobile) == 12 &&
 			substr($mobile, 0, 2) == 91
@@ -427,12 +408,8 @@ class Alert_model extends CI_Model {
 		return $response;
 	}
 
-	public function marketing_sms($mobile, $message, $gateway = '2factor') {
-		log_kb(['marketing_sms:: ' => [
-			'sms'			=> $message,
-			'mobile'		=> $mobile,
-			'gateway'		=> $gateway,
-		]]);
+	public function marketingSms($args) {
+		extract($args);
 
 		$exclude = TESTING_MOBILES;
 
@@ -440,21 +417,42 @@ class Alert_model extends CI_Model {
 			return;
 		}
 
-		$gateway = strtolower($gateway);
+		$gateway = !empty($gateway) ? $gateway : strtolower($this->config->item('site_sms_gateway'));
 
-		$output = $response = [];
-
-		if ($gateway == '2factor') {
-			$response 	= self::marketing_two_factor($mobile, $message);
-			$output 	= json_decode($response, true);
-
-			isset($output['status']) &&  $output['status'] === 'failure' && log_message('KB', 'SMS=>' . print_r($response, 1) . ' Mobile=>' . $mobile . ' Message=>' . $message);
+		if (!empty($mobile) &&
+			strlen($mobile) == 12 &&
+			substr($mobile, 0, 2) == 91
+		) {
+			$gateway = in_array($gateway, ['2factor', 'routemobile']) ? $gateway : '2factor';
 		}
 
-		return $response;
+		if (strtolower($gateway) === 'textlocal') {
+			$gateway = '2factor';
+		}
+
+		$response 	= [];
+		$status 	= false;
+		$error 		= '';
+
+		if ($gateway == '2factor') {
+			$response 	= self::_marketingTwoFactor($mobile, $message);
+			$status		= !empty($response['Status']) && $response['Status'] == 'Success';
+			$error		= $response['Details'] ?? '';
+		} elseif ($gateway == 'routemobile') {
+			$response 	= self::routemobile($mobile, $message, $template_id);
+			$explode	= explode('|', $response, 2);
+			$status		= !empty($explode[0]) && $explode[0] == 1701;
+			$error		= $explode[1] ?? '';
+		} else {
+			$response 	= self::vonage($mobile, $message);
+			$status		= isset($response['status']) && $response['status'] == 0;
+			$error		= $response['error_text'] ?? '';
+		}
+
+		log_message('KB', 'Marketing SMS::Response=>' . print_r($response, 1) . ' Mobile=>' . $mobile . ' Message=>' . $message . 'Gateway=>' . $gateway);
 	}
 
-	private function marketing_two_factor($mobile = '', $message = '') {
+	private function _marketingTwoFactor($mobile = '', $message = '') {
 		log_kb([compact('mobile', 'message')]);
 
 		if (empty($mobile) || empty($message)) return;

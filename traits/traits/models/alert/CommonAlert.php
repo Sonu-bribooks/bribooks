@@ -377,7 +377,8 @@ trait CommonAlert {
 
 			if (!empty($order_privy_alert = get_settings('order_privy_alert'))) {
 				$bcc = explode(',', $order_privy_alert);
-			};
+			}
+
 			$this->load->model('order/OrderProduct_model', 'order_product_model');
 			$this->load->model('ranking/RankingGeneral_model', 'ranking_general_model');
 			$this->load->model('event/EventChallengeGeneral_model', 'event_challenge_general_model');
@@ -397,7 +398,6 @@ trait CommonAlert {
 				$league_name = 'General';
 				$book_sub_league_info = $this->ranking_general_model->get_all([
 					'book_id'			=> $book_info['id'],
-					'user_id'			=> (int)$order_info['user_id'],
 					'event_id'			=> (int)$book_event_info['event_id'],
 					'sort'				=> 'user_rank_general.date_modified',
 					'order'				=> 'DESC',
@@ -405,9 +405,9 @@ trait CommonAlert {
 					'limit'				=> 1,
 				])['rows'][0] ?? [];
 
-				if(!empty($book_sub_league_info) && !empty($book_sub_league_info['event_challenge_general_id']) ) {
+				if (!empty($book_sub_league_info) && !empty($book_sub_league_info['event_challenge_general_id']) ) {
 					$challenge_info = $this->event_challenge_general_model->get($book_sub_league_info['event_challenge_general_id']);
-					
+
 					if (!empty($challenge_info['name'])) {
 						$league_name = $challenge_info['name'];
 					}
@@ -437,36 +437,6 @@ trait CommonAlert {
 				$message,
 				[],
 				$bcc
-			);
-		}
-	}
-
-	public function enrolToHallOfFame($book_id = 0) {
-		if (!empty($book_id) && !empty($book_info = $this->book_model->get($book_id))) {
-			$subject = 'Celebrating Your Entry in the Global Hall of Fame for Authors!';
-
-			$hall_of_fame_url = USER_URL . 'hall-of-fame';
-
-			$content = '<p>Dear ' . $book_info['author_name'] . ',</p>
-			<p>Congratulations! Your hard work and dedication have rightfully earned you a spot in the esteemed Global Hall of Fame with your book, ' . $book_info['name'] . '!</p>
-			<p>This accomplishment crowns you as a globally recognized author, marking a significant milestone in your writing journey. You\'ve joined a prestigious list of Star authors from over 26 countries who have left their mark like yourself.</p>
-			<p>To witness your success among these esteemed authors, please visit the Global Hall of Fame page: ' . $hall_of_fame_url . '.</p>
-			<p>We take pride in celebrating your achievement as a distinguished published author.</p>
-			<p>Warm Regards,<br>Team BriBooks</p>';
-
-			$mobile = $user_info['mobile'];
-			$email 	= $user_info['email'];
-
-			$mobile && self::_sendWhatsappText(
-				$mobile,
-				[
-					'template'		=>  '731503832248661',
-					'parameters'	=> [
-						$book_info['author_name'],
-						$book_info['name'],
-						$hall_of_fame_url
-					]
-				],
 			);
 		}
 	}

@@ -90,27 +90,36 @@ if (!function_exists('send_android_notification')) {
 				'icon'			  	=> '',
 				'sound'			 	=> 'mySound',
 				'type'			  	=> $notification_data['type'] ?? '',
-				'id'   				=> $notification_data['id'] ?? '',
+				'id'   				=> (string)$notification_data['id'] ?? '',
 				'image'			 	=> $notification_data['image'] ?? '',
 				'video'			 	=> $notification_data['video'] ?? '',
 				'listing'			=> json_encode($notification_data['data'] ?? []),
+				'action'			=> $notification_data['url'] ?? '',
 			];
 
 			$payload = [
 				'token' 			=> $to,
 				'data'				=> $message,
 				'notification'		=> [
-					// 'icon'			  	=> '',
 					'title'				=> $message['title'] ?? '',
 					'body'				=> $message['body'] ?? '',
+				],
+				'android' => [
+					'priority' 		=> 'HIGH',
+					'notification'	=> [
+						'channel_id' 	=> 'default_channel',
+						'icon' 			=> 'ic_stat_notification',
+						'sound' 		=> 'default',
+						'color' 		=> '#6840d2',
+					]
 				],
 			];
 
 			if ($topic) {
 				unset($payload['token'], $payload['data']['listing']);
 
-				$payload['to'] = $registration_ids[0] ?? '';
-				$payload['data']['action'] = $notification_data['action'] ?? null;
+				$payload['topic'] = $topic;
+				$payload['data']['action'] = $message['action'] ?? null;
 			}
 
 			if (!empty($message['image'])) {
@@ -145,10 +154,10 @@ if (!function_exists('send_ios_notification')) {
 		$live = 1;
 
 		if (is_array($ios_device_token) && !empty($ios_device_token)) {
-			$keyfile = ''; # <- Your AuthKey file
-			$keyid = ''; # <- Your Key ID
-			$teamid = ''; # <- Your Team ID (see Developer Portal)
-			$bundleid = ''; # <- Your Bundle ID
+			$keyfile = 'assets/ios/AuthKey_367RUB93LQ.p8'; # <- Your AuthKey file
+			$keyid = '367RUB93LQ'; # <- Your Key ID
+			$teamid = '87W828L8L6'; # <- Your Team ID (see Developer Portal)
+			$bundleid = 'com.BriBooks'; # <- Your Bundle ID
 			$url =  'https://api.push.apple.com'; // 'https://api.development.push.apple.com';
 
 			$key = openssl_pkey_get_private('file://'. $keyfile);

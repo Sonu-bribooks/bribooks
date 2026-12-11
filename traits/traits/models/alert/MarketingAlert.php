@@ -208,8 +208,6 @@ trait MarketingAlert {
 			'_sendSingleData::data::row' 	=> $row,
 		]);
 
-		self::_prepareMarketingDataUrls($row, $info);
-
 		self::_marketingAlert([
 			'subject'			=> self::_formatMarketingEmailMessage($info['subject'], $row, $info),
 			'template_id'		=> $info['template_id'] ?? '',
@@ -221,7 +219,8 @@ trait MarketingAlert {
 			'whatsapp_cta_var'	=> self::_getCurlyVariables($info['whatsapp_cta'], $row, $info),
 			'sms'				=> self::_formatMarketingEmailMessage($info['sms'], $row, $info),
 			'site_id'			=> $row['site_id'] ?? '',
-			'student_id'		=> $row['user_id'] ?? '',
+			'user_id'			=> $row['user_id'] ?? '',
+			'school_id'			=> $row['school_id'] ?? '',
 			'email'				=> $row['email'] ?? '',
 			'mobile'			=> $row['mobile'] ?? '',
 			'type'				=> $info['type'],
@@ -250,6 +249,7 @@ trait MarketingAlert {
 			'url'				=> format_message_with_data($info['url'], $row),
 			'annoncement_cta' 	=> $info['annoncement_cta'],
 			'sms_gateway'		=> $info['sms_gateway'],
+			'sms_template'		=> $info['sms_template'],
 			'whatsapp_gateway'	=> $info['whatsapp_gateway'],
 		], $key);
 
@@ -273,7 +273,40 @@ trait MarketingAlert {
 			return;
 		}
 
-		if (in_array($row['type'], ['all', 'email', 'email_annoncement', 'email_sms', 'whatsapp_email', 'email_referral', 'email_whatsapp_referral'])) {
+		$tag1 = $row['id'] ?? '';
+		$tag2 = $tag3 = $entity_type = $entity_id = '';
+
+		if (!empty($row['receiver_type'])) {
+			if ($row['receiver_type'] == 'user') {
+				$tag2 			= $row['user_id'] ?? '';
+				$tag3 			= 'user';
+				$entity_type 	= 'user';
+				$entity_id 		= $row['user_id'] ?? '';
+			} elseif ($row['receiver_type'] == 'site') {
+				$tag2 			= $row['site_id'] ?? '';
+				$tag3 			= 'site';
+				$entity_type 	= 'site';
+				$entity_id 		= $row['site_id'] ?? '';
+			} else {
+				$tag2 			= $row['school_id'] ?? '';
+				$tag3 			= 'school';
+				$entity_type 	= 'school';
+				$entity_id 		= $row['school_id'] ?? '';
+			}
+		}
+
+		if (in_array(
+			$row['type'],
+			[
+				'all',
+				'email',
+				'email_annoncement',
+				'email_sms',
+				'whatsapp_email',
+				'email_referral',
+				'email_whatsapp_referral'
+			]
+		)) {
 			$unsubscribe_url = '';
 
 			if (!empty($row['receiver_type'])) {
@@ -321,7 +354,9 @@ trait MarketingAlert {
 				!empty($row['email_sender_name']) ? $row['email_sender_name'] : 'BriBooks',
 				!empty($row['email_reply_to']) ? $row['email_reply_to'] : 'support@bribooks.com',
 				[
-					'X-BBCampaign' => $row['id'],
+					'X-BBCampaign'  	=> $row['id'],
+					'X-BBEntityId' 		=> $entity_id,
+					'X-BBEntityType' 	=> $entity_type,
 				]
 			);
 		}
@@ -340,7 +375,7 @@ trait MarketingAlert {
 		)) {
 			$whatsapp_gateway = strtolower($row['whatsapp_gateway'] ?? 'imiconnect');
 
-			if (in_array($whatsapp_gateway, ['onextel', 'onextel_brisharks','onextel_briminds'])) {
+			if (in_array($whatsapp_gateway, ['onextel', 'onextel_brisharks', 'onextel_briminds'])) {
 				$data = [
 					'template_id' => $row['template_id'] ?? '',
 				];
@@ -391,19 +426,24 @@ trait MarketingAlert {
 				}
 
 				if (!empty($row['whatsapp_cta_type']) && !empty($row['whatsapp_cta_var'])) {
-
 					$data['buttons'] = [];
 
 					foreach ($row['whatsapp_cta_var'] as $cta_variable) {
 						$data['buttons'][] = [
-							'type'    => $row['whatsapp_cta_type'],
-							'text'    => $cta_variable,
-							'payload' => $cta_variable
+							'type'	 	=> $row['whatsapp_cta_type'],
+							'text'	 	=> $cta_variable,
+							'payload' 	=> $cta_variable
 						];
 					}
 				}
 
-				// $gateway_company = $whatsapp_gateway == 'onextel_brisharks' ? 'brisharks' : 'bribooks';onextel_briminds
+				$data['callback_url'] 	= 'https://dashboard.bribooks.us/webhooks/whatsapp';
+				$data['meta_data'] 	 	= [
+					'tag1' => $tag1,
+					'tag2' => $tag2,
+					'tag3' => $tag3
+				];
+
 				if ($whatsapp_gateway == 'onextel_brisharks') {
 					$gateway_company = 'brisharks';
 				} elseif ($whatsapp_gateway == 'onextel_briminds') {
@@ -411,6 +451,7 @@ trait MarketingAlert {
 				} else {
 					$gateway_company = 'bribooks';
 				}
+
 				!empty($row['mobile']) && self::_sendOnextelWhatsapp($row['mobile'], $data, $gateway_company);
 			} else {
 				if ($row['attachment_type']) {
@@ -472,77 +513,41 @@ trait MarketingAlert {
 				]
 			)
 		) {
-			$gateway = '';
-			$api_key = '';
-
-			switch (strtolower($row['sms_gateway'])) {
-				case 'textlocal':
-					$gateway = 'textlocal';
-					$api_key = 'NzQ0YTZmNGM3MjMzNTU2YTUwNTg1MTc0NjE2Yjc5NjE=';
-					break;
-
-				case 'twilio':
-					$gateway = 'twilio';
-					$api_key = '';
-					break;
-
-				case 'vonage':
-					$gateway = 'vonage';
-					$api_key = '';
-					break;
-
-				case 'all':
-					if (!empty($row['mobile']) &&
-						strlen($row['mobile']) == 12 &&
-						substr($row['mobile'], 0, 2) == 91
-					) {
-						$gateway = '2factor';
-						$api_key = 'NzQ0YTZmNGM3MjMzNTU2YTUwNTg1MTc0NjE2Yjc5NjE=';
-					} else {
-						$gateway = 'twilio';
-						$api_key = '';
-					}
-					break;
-
-				default:
-					$gateway = '2factor';
-					break;
-			}
-
 			log_kb(['annoncement::sms:: ' => [
 				'type'			=> $row['type'],
 				'sms'			=> $row['sms'],
 				'mobile'		=> $row['mobile'],
-				'gateway'		=> $gateway,
-				'api_key'		=> $api_key ?? ''
+				'gateway'		=> $row['sms_gateway'],
+				'template_id'	=> $row['sms_template'],
 			]]);
 
-			$gateway && !empty($row['mobile']) && self::marketing_sms(
-				$row['mobile'],
-				$row['sms'],
-				$gateway,
-			);
+			!empty($row['mobile']) && self::marketingSms([
+				'mobile' 		=> $row['mobile'],
+				'message' 		=> $row['sms'],
+				'gateway' 		=> $row['sms_gateway'],
+				'template_id'	=> $row['sms_template'],
+			]);
 		}
 
 		if (in_array($row['type'], ['email_annoncement', 'sms_annoncement', 'whatsapp_annoncement'])) {
 			log_kb(['annoncement:: ' => [
 				'type'			=> $row['type'],
 				'template'		=> $row['id'],
-				'user_id'		=> $row['student_id']
+				'user_id'		=> $row['user_id']
 			]]);
 
 			$this->load->model('user/UserAnnouncements_model', 'user_announcement_model');
 
 			if ($row['testing']) {
-				$row['student_id'] = 178;
+				$row['user_id'] = 178;
 			}
 
-			if (!empty($row['student_id']) && empty($user_announcement_info = $this->user_announcement_model->getByUserId($row['student_id']))) {
+			if (!empty($row['user_id']) && empty($user_announcement_info = $this->user_announcement_model->getByUserId($row['user_id']))) {
 				$type = WHATSAPP_ATTACHMENT_TYPES[$whatsapp_gateway][$row['attachment_type']] ?? 'text';
 
 				$this->user_announcement_model->add([
 					'template_id' 		=> $row['id'],
-					'user_id' 			=> $row['student_id'],
+					'user_id' 			=> $row['user_id'],
 					'subject' 			=> $row['subject'],
 					'message' 			=> $row['message'],
 					'url' 				=> $row['url'],
@@ -572,19 +577,19 @@ trait MarketingAlert {
 				'type'			=> $row['type'],
 				'template'		=> $row['id'],
 				'event_id'		=> $row['event_id;'],
-				'user_id'		=> $row['student_id']
+				'user_id'		=> $row['user_id']
 			]]);
 
 			$this->load->model('user/UserReferral_model', 'user_referral_model');
 
 			if ($row['testing']) {
-				$row['student_id'] = 178;
+				$row['user_id'] = 178;
 			}
 
-			if (!empty($row['student_id']) && empty($user_referral_info = $this->user_referral_model->getByUserId($row['student_id']))) {
+			if (!empty($row['user_id']) && empty($user_referral_info = $this->user_referral_model->getByUserId($row['user_id']))) {
 				$this->user_referral_model->add([
 					'event_id' 		=> $row['event_id'],
-					'user_id' 		=> $row['student_id']
+					'user_id' 		=> $row['user_id']
 				]);
 			} else {
 				$this->user_referral_model->edit($user_referral_info['id'], [
@@ -598,7 +603,7 @@ trait MarketingAlert {
 			$this->load->model('user/UserDeviceToken_model', 'user_device_token_model');
 			$this->load->model('user/UserAppNotification_model', 'user_app_notification_model');
 
-			if ($token_info = $this->user_device_token_model->getByUser($row['student_id'])) {
+			if ($token_info = $this->user_device_token_model->getByUser($row['user_id'])) {
 				$payload = [
 					'title'	=> $row['subject'],
 					'body'	=> $row['sms'],
@@ -618,7 +623,7 @@ trait MarketingAlert {
 				}
 
 				$user_app_notification_id = $this->user_app_notification_model->add([
-					'user_id'			=> $row['student_id'],
+					'user_id'			=> $row['user_id'],
 					'title'				=> $row['subject'],
 					'url'				=> $row['url'],
 					'body'				=> $row['sms'],
@@ -647,7 +652,7 @@ trait MarketingAlert {
 
 				log_kb(['app_notifications:: ' => [
 					'type'			=> $row['type'],
-					'user_id'		=> $row['student_id'],
+					'user_id'		=> $row['user_id'],
 					'token'			=> $token_info['device_token'],
 				]]);
 
@@ -658,7 +663,7 @@ trait MarketingAlert {
 		if (in_array($row['type'], ['push_notifications'])) {
 			$this->load->model('common/WebPushSubscriber_model', 'web_push_subscriber_model');
 
-			if ($token_info = $this->web_push_subscriber_model->getByUser($row['student_id'])) {
+			if ($token_info = $this->web_push_subscriber_model->getByUser($row['user_id'])) {
 				$payload = [
 					'title'	=> $row['subject'],
 					'body'	=> $row['sms'],
@@ -677,7 +682,7 @@ trait MarketingAlert {
 				}
 
 				$payload['data'] = [
-					'id'				=> $row['student_id'] ?? 0,
+					'id'				=> $row['user_id'] ?? 0,
 					'title'				=> $row['title'],
 					'body'				=> $row['body'],
 					'message'			=> $row['message'],
@@ -694,7 +699,7 @@ trait MarketingAlert {
 
 				log_kb(['push_notifications:: ' => [
 					'type'			=> $row['type'],
-					'user_id'		=> $row['student_id'],
+					'user_id'		=> $row['user_id'],
 					'token'			=> $token_info['token'],
 				]]);
 
@@ -703,39 +708,31 @@ trait MarketingAlert {
 		}
 	}
 
-	private function _prepareMarketingDataUrls(&$data, $info = []) {
-		if (!empty($info['generate_short_url']) && is_string($info['generate_short_url'])) {
-			$raw_field_string = str_replace(['{', '}'], '', $info['generate_short_url']);
-			$short_url_keys = array_map('trim', explode(',', $raw_field_string));
-			
+	private function _formatMarketingWhatsappMessage($message, $data = [], $info = []) {
+		if (!empty($info['generate_short_url'])) {
+			$raw_field_string 	= str_replace(['{', '}'], '', $info['generate_short_url']);
+			$short_url_keys 	= array_map('trim', explode(',', $raw_field_string));
+
 			$urls_to_process = $keys_map = [];
-			
+
 			foreach ($short_url_keys as $key) {
-				if (!empty($data[$key]) && is_string($data[$key])) {
-					$url = trim($data[$key]);
-					// Skip if already converted to short URL
-					if (strpos($url, USER_URL . 'r/') === 0) {
-						continue;
-					}
-					$urls_to_process[] = $url;
-					$keys_map[$url] = $key;
+				if (isset($data[$key]) && !empty($data[$key])) {
+					$urls_to_process[] 		= $data[$key];
+					$keys_map[$data[$key]] 	= $key;
 				}
 			}
 
 			if (!empty($urls_to_process)) {
-				$generated_codes_mapping = process_short_urls($urls_to_process);
+				$generated_codes_mapping = gen_short_url($urls_to_process);
 
 				foreach ($generated_codes_mapping as $original_url => $code) {
 					if (isset($keys_map[$original_url])) {
 						$variable_key = $keys_map[$original_url];
-						$data[$variable_key] = USER_URL . 'r/' . $code;
+						$data[$variable_key] = USER_URL . 'r/' . $code . '/';
 					}
 				}
 			}
 		}
-	}
-
-	private function _formatMarketingWhatsappMessage($message, $data = [], $info = []) {
 		// preg_match_all('/\{(.+?)\}/ims', $message, $output);
 		preg_match_all('/\{([^{}]+)\}/ims', $message, $output);
 		$message_data = [];
@@ -772,6 +769,30 @@ trait MarketingAlert {
 	}
 
 	private function _formatMarketingEmailMessage($message, $data = [], $info = []) {
+		if (!empty($info['generate_short_url'])) {
+			$raw_field_string 	= str_replace(['{', '}'], '', $info['generate_short_url']);
+			$short_url_keys 	= array_map('trim', explode(',', $raw_field_string));
+
+			$urls_to_process 	= $keys_map = [];
+
+			foreach ($short_url_keys as $key) {
+				if (isset($data[$key]) && !empty($data[$key])) {
+					$urls_to_process[] 		= $data[$key];
+					$keys_map[$data[$key]] 	= $key;
+				}
+			}
+
+			if (!empty($urls_to_process)) {
+				$generated_codes_mapping = gen_short_url($urls_to_process);
+
+				foreach ($generated_codes_mapping as $original_url => $code) {
+					if (isset($keys_map[$original_url])) {
+						$variable_key = $keys_map[$original_url];
+						$data[$variable_key] = USER_URL .'r/'. $code . '/';
+					}
+				}
+			}
+		}
 		$find = array_map(function($item) {
 			return '{' . $item . '}';
 		}, array_keys($data));
@@ -850,13 +871,12 @@ trait MarketingAlert {
 				$new_html 	= $this->load->view('common/report/student_pdf', $new_data, true);
 			}
 
-
 			$dompdf = new Dompdf();
 			$dompdf->loadHtml(preg_replace('/>\s+</', "><", $html . $new_html));
 			$dompdf->set_option('isJavascriptEnabled', true);
 			$dompdf->set_option('isRemoteEnabled', true);
 			$dompdf->set_option('isHtml5ParserEnabled', true);
-			$dompdf->setPaper('A4', 'potrait');
+			$dompdf->setPaper('A4', 'portrait');
 			$dompdf->render();
 
 			$file_name = sprintf('uploads/pdfs/Marketing_School_Report_%s_%s.pdf', $user_info['site_id'], $event_id);

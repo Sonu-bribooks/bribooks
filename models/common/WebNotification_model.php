@@ -21,7 +21,7 @@ class WebNotification_model extends CI_Model {
 			$this->db->where('web_notification.user_id', (int)$data['user_id']);
 		}
 
-        if (!empty($data['unique_code'])) {
+		if (!empty($data['unique_code'])) {
 			$this->db->where('web_notification.unique_code', $data['unique_code']);
 		}
 
@@ -33,7 +33,7 @@ class WebNotification_model extends CI_Model {
 			$this->db->group_start();
 			$this->db->like('web_notification.id', $data['search'], 'after');
 			$this->db->or_like('web_notification.user_id', $data['search'], 'after');
-            $this->db->or_like('web_notification.unique_code', $data['search'], 'after');
+			$this->db->or_like('web_notification.unique_code', $data['search'], 'after');
 			$this->db->group_end();
 		}
 
@@ -105,7 +105,7 @@ class WebNotification_model extends CI_Model {
 		]);
 	}
 
-    public function getByCode($unique_code = '') {
+	public function getByCode($unique_code = '') {
 		$this->db->select('web_notification.*');
 
 		$this->db->where('web_notification.unique_code', $unique_code);

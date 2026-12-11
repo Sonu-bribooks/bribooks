@@ -25,9 +25,7 @@ if (!function_exists('log_kb')) {
 
 		$print_data[$class . '::' . $method] = $data;
 
-		// return log_message('KB', ENV_API ? json_encode($print_data) : print_r($print_data, 1));
-		return log_message('KB', json_encode($print_data));
-
+		return log_message('KB', ENV_API ? json_encode($print_data) : print_r($print_data, 1));
 	}
 }
 
@@ -936,7 +934,7 @@ if (!function_exists('generateQrCode')) {
 			$file = 'uploads/test/testqr.png';
 		}
 
-		if ($file = 'uploads/test/testqr.png') {
+		if ($file == 'uploads/test/testqr.png') {
 			$file = str_replace('.', sprintf('_%s_qrcode.', uniqid()), $file);
 		}
 
@@ -961,42 +959,19 @@ if (!function_exists('generateQrCode')) {
 		$qr_img_width = imagesx($qr_img);
 		$qr_img_height = imagesy($qr_img);
 
-		// imagecopyresampled(
-		// 	$qr_img,
-		// 	$logo,
-		// 	($qr_img_width / 2 - $logo_width / ($logo_size * 2)),
-		// 	($qr_img_height / 2 - $logo_height / ($logo_size * 2)),
-		// 	0,
-		// 	0,
-		// 	$logo_width / $logo_size,
-		// 	$logo_height / $logo_size,
-		// 	$logo_width,
-		// 	$logo_height
-		// );
-		log_kb([
-			'qr_img_width' => $qr_img_width,
-			'qr_img_height' => $qr_img_height,
-			'logo_width' => $logo_width,
-			'logo_height' => $logo_height,
-			'logo_size' => $logo_size,
-			'dst_x' => $qr_img_width / 2 - $logo_width / ($logo_size * 2),
-			'dst_y' => $qr_img_height / 2 - $logo_height / ($logo_size * 2),
-			'dst_width' => $logo_width / $logo_size,
-			'dst_height' => $logo_height / $logo_size,
-		]);
-
 		imagecopyresampled(
 			$qr_img,
 			$logo,
-			(int)round($qr_img_width / 2 - $logo_width / ($logo_size * 2)),
-			(int)round($qr_img_height / 2 - $logo_height / ($logo_size * 2)),
+			($qr_img_width / 2 - $logo_width / ($logo_size * 2)),
+			($qr_img_height / 2 - $logo_height / ($logo_size * 2)),
 			0,
 			0,
-			(int)round($logo_width / $logo_size),
-			(int)round($logo_height / $logo_size),
-			(int)round($logo_width),
-			(int)round($logo_height)
+			$logo_width / $logo_size,
+			$logo_height / $logo_size,
+			$logo_width,
+			$logo_height
 		);
+
 		imagepng($qr_img, $file);
 
 		is_file($qr_code_file) && unlink($qr_code_file);
@@ -1141,17 +1116,6 @@ if (!function_exists('_saveCsv')) {
 
 if (!function_exists('format_whatsapp_sms_message')) {
 	function format_whatsapp_sms_message($message, $data = []) {
-		// preg_match_all('/\{(.+?)\}/ims', $message, $output);
-		// $message_data = [];
-
-		// foreach ($output[1] ?? [] as $key) {
-		// 	$value = isset($data[$key]) ? $data[$key] : $key;
-
-		// 	$message_data[] = (string)$value;
-		// }
-
-		// return $message_data;
-
 		preg_match_all('/\{([^{}]+)\}/ims', $message, $output);
 		$message_data = [];
 
@@ -1164,7 +1128,8 @@ if (!function_exists('format_whatsapp_sms_message')) {
 					return $data[$key] ?? $matches[0];
 				}, $key);
 			}
-			$message_data[] = $value;
+
+			$message_data[] = (string)$value;
 		}
 
 		return $message_data;
@@ -1247,7 +1212,7 @@ if (!function_exists('decrypt_data')) {
 
 if (!function_exists('gen_unsubscribe_url')) {
 	function gen_unsubscribe_url($email = '', $type = 'user') {
-		return vsprintf(USER_URL . 'unsubscribe?code=%s', [
+		return vsprintf(USER_URL . 'unsubscribe/?code=%s', [
 			encrypt_data($type . '|' . $email)
 		]);
 	}
@@ -1337,109 +1302,104 @@ if (!function_exists('update_thirdparty_status')) {
 	}
 }
 
-if (!function_exists('process_short_urls')) {
-	function process_short_urls(array $urls) {
-		static $static_cache = [];
+if (!function_exists('gen_short_url')) {
+	function gen_short_url(array $urls) {
 		$CI =& get_instance();
+
 		$CI->load->model('common/ShortUrl_model', 'short_url_model');
 
-		$redis_available = false;
-		try {
-			if (!isset($CI->redis_lib)) {
-				$CI->load->library('Redis_lib');
-			}
-			if (isset($CI->redis_lib) && method_exists($CI->redis_lib, 'get')) {
-				$redis_available = true;
-			}
-		} catch (Exception $e) {
-			$redis_available = false;
-		}
-
-		$env_prefix = (ENVIRONMENT === 'production') ? 'live' : 'test';
-		$cache_ttl = 86400 * 30; // 30 days
-
 		$response_mapping = [];
+		$urls = array_unique($urls);
+
+		$characters = '0123456789abcdefghijklmnopqrstuvwxyz';
+		$max = strlen($characters) - 1;
+
 		foreach ($urls as $original_url) {
-			if (empty($original_url)) {
-				continue;
-			}
-
-			// 1. Static In-Memory Cache (0.00001ms - Instant for loops)
-			if (isset($static_cache[$original_url])) {
-				$response_mapping[$original_url] = $static_cache[$original_url];
-				continue;
-			}
-
-			$url_cache_key = sprintf('%s_short_url_%s', $env_prefix, md5($original_url));
-
-			// 2. Redis Cache Check
-			if ($redis_available) {
-				try {
-					$cached_code = $CI->redis_lib->get($url_cache_key);
-					if (!empty($cached_code) && is_string($cached_code)) {
-						$static_cache[$original_url] = $cached_code;
-						$response_mapping[$original_url] = $cached_code;
-						continue;
-					}
-				} catch (Exception $e) {
-					// Fallback to database
-				}
-			}
-
-			// 3. Database Check
 			$existing = $CI->short_url_model->getByUrl($original_url);
 
-			if ($existing && !empty($existing['short_code'])) {
-				$code = $existing['short_code'];
-				$static_cache[$original_url] = $code;
-				$response_mapping[$original_url] = $code;
-
-				if ($redis_available) {
-					try {
-						$CI->redis_lib->save($url_cache_key, $code, $cache_ttl);
-						$CI->redis_lib->save(sprintf('%s_short_code_%s', $env_prefix, $code), [
-							'id'  => $existing['id'] ?? 0,
-							'url' => $original_url,
-						], $cache_ttl);
-					} catch (Exception $e) {}
-				}
+			if ($existing) {
+				$response_mapping[$original_url] = $existing['short_code'];
 				continue;
 			}
 
-			// 4. Generate Unique Code (with safety max attempts)
-			$attempts = 0;
 			do {
-				$characters 	= '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-				$length 		= ($attempts > 5) ? 8 : 6;
-				$code 			= strtolower(substr(str_shuffle($characters), 0, $length));
-				$code_exists 	= $CI->short_url_model->getByCode($code);
-				$attempts++;
-			} while ($code_exists && $attempts < 10); 
+				$code = '';
 
-			$insert_id = $CI->short_url_model->add([
-				'url'           => $original_url,
-				'short_code'    => $code,
-				'status'        => 1
+				for ($i = 0; $i < 6; $i++) {
+					$code .= $characters[random_int(0, $max)];
+				}
+
+				$code_exists = $CI->short_url_model->getByCode($code);
+			} while ($code_exists);
+
+			$CI->short_url_model->add([
+				'url'			=> $original_url,
+				'short_code'	=> $code,
+				'status'		=> 1
 			]);
 
-			$static_cache[$original_url] = $code;
 			$response_mapping[$original_url] = $code;
-
-			// Save to Redis Cache
-			if ($redis_available) {
-				try {
-					$CI->redis_lib->save($url_cache_key, $code, $cache_ttl);
-					$CI->redis_lib->save(sprintf('%s_short_code_%s', $env_prefix, $code), [
-						'id'  => $insert_id ?? 0,
-						'url' => $original_url,
-					], $cache_ttl);
-				} catch (Exception $e) {}
-			}
 		}
 
 		return $response_mapping;
-	}	
+	}
+}
 
+if (!function_exists('verifyCaptcha')) {
+	function verifyCaptcha() {
+		$CI	=&	get_instance();
+
+		if ($CI->input->post('app_os')) {
+			return true;
+		}
+
+		if ($CI->input->post('captcha_token')) {
+			$result = _curl(
+				'https://www.google.com/recaptcha/api/siteverify',
+				[
+					'secret'	=> RECAPTCHA_SECRET,
+					'response'	=> $CI->input->post('captcha_token'),
+					'remoteip'	=> $CI->input->ip_address(),
+				],
+				'POST',
+				[],
+				'form'
+			);
+
+			log_kb(['VerifyCaptcha::validation' => $result]);
+
+			return ($result['success'] ?? 0) == 1;
+		} else {
+			return false;
+		}
+	}
+}
+if (!function_exists('verifyCondition')) {
+	function verifyCondition($operator, $condition_1, $condition_2) {
+		$match = false;
+		switch ($operator) {
+			case '>':
+				$match = $condition_1 > $condition_2;
+				break;
+			case '>=':
+				$match = $condition_1 >= $condition_2;
+				break;
+			case '<':
+				$match = $condition_1 < $condition_2;
+				break;
+			case '<=':
+				$match = $condition_1 <= $condition_2;
+				break;
+			case '==':
+				$match = $condition_1 == $condition_2;
+				break;
+			case '!=':
+				$match = $no_pages != $kit_pages;
+				break;
+		}
+
+		return $match;
+	}
 }
 
 if (!function_exists('html_to_plain_text')) {
@@ -1466,6 +1426,3 @@ if (!function_exists('html_to_plain_text')) {
 		return trim($text);
 	}
 }
-
-
-

@@ -570,15 +570,15 @@ trait User {
 			]);
 
 			$old_profile = [
-				'site_id' 	=> (int) ($user_info['site_id'] ?? 0),
-				'grade'   	=> (int) ($user_info['grade'] ?? 0),
-				'section' 	=> (string) ($user_info['section'] ?? ''),
+				'site_id' 	=> (int)($user_info['site_id'] ?? 0),
+				'grade'   	=> (int)($user_info['grade'] ?? 0),
+				'section' 	=> (string)($user_info['section'] ?? ''),
 			];
 
 			$new_profile = [
-				'site_id' => (int) ($this->input->post('site_id') ?: $old_profile['site_id']),
-				'grade'   => (int) ($this->input->post('grade_id') ?: $old_profile['grade']),
-				'section' => (string) ($this->input->post('section_id') ?? $old_profile['section']),
+				'site_id' => (int)($this->input->post('site_id') ?: $old_profile['site_id']),
+				'grade'   => (int)($this->input->post('grade_id') ?: $old_profile['grade']),
+				'section' => (string)($this->input->post('section_id') ?? $old_profile['section']),
 			];
 
 			if ($old_profile !== $new_profile) {
@@ -688,158 +688,6 @@ trait User {
 		}
 	}
 
-	public function getAnnouncements() {
-		if (!$this->json) {
-			$this->load->model('user/UserAnnouncements_model', 'user_announcement_model');
-			$this->load->model('common/Marketing_model', 'marketing_model');
-
-			if (!empty($this->input->post('user_id'))) {
-				$user_id 	= $this->input->post('user_id') ?? 0;
-				$module		= 'user_announcement_url_' . $user_id;
-			} else {
-				$user_id 	= $this->session->userdata('user_id') ?? 0;
-				$module		= 'user_announcement_' . $user_id;
-			}
-
-			$announcement_info = $this->user_announcement_model->getByUserId($user_id);
-
-			$data = null;
-			if(!empty($announcement_info) ) {
-				$is_no_attachment = empty($attachment_type) || in_array(strtoupper($announcement_info['attachment_type'] ?? ''), ['NONE','NULL'], true);
-
-				$data = [
-					'id'              => $announcement_info['id'] ?? 0,
-					'template_id'     => $announcement_info['template_id'] ?? '',
-					'user_id'         => $announcement_info['user_id'] ?? 0,
-					'subject'         => $announcement_info['subject'] ?? '',
-					'message'         => $announcement_info['message'] ?? '',
-					'url'             => $announcement_info['url'] ?? '',
-					'cta_button'	  => $announcement_info['cta_button'] ?? '',
-					'attachment_type' => $is_no_attachment ? '' : $announcement_info['attachment_type'] ?? '',
-					'attachment_file' => $is_no_attachment ? '' : ($announcement_info['attachment_file'] ?? ''),
-					'status'          => $announcement_info['status'] ?? '',
-					'date_added'      => $announcement_info['date_added'] ?? '',
-					'date_modified'   => $announcement_info['date_modified'] ?? '',
-				];
-			}
-			
-			$this->json['announcement'] = $data;
-
-			CI_Events::trigger('access_log', [
-				'module'	=> $module
-			]);
-		}
-	}
-
-	public function getUserAppNotifications() {
-		if (!$this->json) {
-			if (!empty($this->session->userdata('user_id'))) {
-				$this->load->model('user/UserAppNotification_model', 'user_app_notification_model');
-
-				$attachment_types = [
-					1 => 'image',
-					2 => 'document',
-					3 => 'video',
-				];
-
-				$this->json['notifications'] = array_map(function($item) {
-					return [
-						'id'				=> $item['id'],
-						'title'				=> $item['title'],
-						'body'				=> $item['body'],
-						'url'				=> $item['url'],
-						'message'			=> $item['message'],
-						'attachment_type'	=> $item['attachment_type'],
-						'attachment_file'	=> $item['attachment_type'] ? (strpos($item['attachment_file'], 'https') !== false ? $item['attachment_file'] : base_url(strpos($item['attachment_file'] , 'uploads') !== false
-							? $item['attachment_file']
-							: 'uploads/gallery/' . $item['attachment_file']
-						)) : '',
-						'date_added'		=> $item['date_added'],
-					];
-				}, $this->user_app_notification_model->get_all([
-					'user_id' 	=> (int)$this->session->userdata('user_id'),
-					'start'		=> 0,
-					'limit'		=> 16,
-				])['rows'] ?? []);
-			} else {
-				$this->json['login'] = true;
-				$this->json['error'] = _li('Invalid user!');
-			}
-		}
-	}
-
-	public function getUserWebNotification() {
-		if (!$this->json) {
-
-			$unique_code = $this->input->post('code') ?? '';
-        	$user_id = (int)$this->session->userdata('user_id'); //166116; 
-
-			$page = max(1, (int)($this->input->post('page') ?? 1));
-
-			$limit = 16;
-			$start = ($page - 1) * $limit;
-
-			log_kb(['log_data_web_push::' => [$unique_code, $user_id]]);
-			if (empty($unique_code) && empty($user_id)) {
-				$this->json['error'] = _li('Please provide valid Code');
-				return;
-			}
-
-			$this->load->model('common/WebNotification_model', 'web_notification_model');
-
-			$filter_data = [
-				'start' => $start,
-				'limit' => $limit,
-				'sort'  => 'web_notification.date_added',
-				'order' => 'DESC'
-			];
-
-			if (!empty($unique_code)) {
-				$filter_data['unique_code'] = $unique_code;
-			} else {
-				$filter_data['user_id'] = $user_id;
-			}
-			
-			$results = $this->web_notification_model->get_all($filter_data);
-
-			if (!empty($unique_code)) {
-				if (!empty($results['rows'])) {
-					$web_noti_info = $results['rows'][0];
-					$this->json['notifications'] = [
-						'id'				=> $web_noti_info['id'],
-						'unique_code'		=> $web_noti_info['unique_code'],
-						'title'				=> $web_noti_info['title'],
-						'message'			=> $web_noti_info['message'],
-						'attachment_type'	=> $web_noti_info['attachment_type'] ? strtolower($web_noti_info['attachment_type']) : '',
-						'attachment_file'	=> $web_noti_info['attachment_file'],
-						'status'			=> $web_noti_info['status'],
-						'date_added'		=> $web_noti_info['date_added'],
-					];
-
-					
-				} else {
-					$this->json['error'] = _li('Invalid Code');
-				} 
-			} else {
-
-				$this->json['notifications'] = array_map(function($item) {
-					return [
-						'id'				=> $item['id'],
-						'unique_code'		=> $item['unique_code'],
-						'title'				=> $item['title'],
-						'message'			=> $item['message'],
-						'attachment_type'	=> $item['attachment_type'] ? strtolower($item['attachment_type']) : '',
-						'attachment_file'	=> $item['attachment_file'],
-						'status'			=> $item['status'],
-						'date_added'		=> $item['date_added'],
-					];
-				}, $results['rows'] ?? []);
-
-				$this->json['total'] = $results['total'];
-			}
-		}
-	}
-
 	public function unsubscribe() {
 		if (!$this->json) {
 
@@ -882,169 +730,6 @@ trait User {
 			}
 
 			$this->json['success'] = _l('successfully_unsubscribed');
-		}
-	}
-
-	public function getUserByCode() {
-		$this->form_validation->set_rules('uid', _l('user_id'), 'trim|numeric');
-		$this->form_validation->set_rules('code', _l('verification_code'), 'trim|min_length[8]|max_length[255]');
-		$this->form_validation->set_rules('bid', _l('book_id'), 'trim|numeric');
-
-		self::_runFormValidation();
-
-		if (!$this->json) {
-			if (
-				empty($this->input->post('form_code')) ||
-				empty($form_invite_info = $this->db->get_where('event_form_invite_code', [
-					'event_id'	=> (int)$this->input->post('eid'),
-					'code'		=> $this->input->post('form_code'),
-				])->row_array()) ||
-				empty($form_invite_info['end_date'])
-			) {
-				return $this->json['error'] = _li('Invalid Form');
-			}
-
-			if (!empty($form_invite_info) && $form_invite_info['end_date'] < date('Y-m-d H:i:s')) {
-				return $this->json['error'] = _li('Form Expired');
-			}
-
-			if (
-				$this->input->post('eid') &&
-				($user_details_guest_info = $this->db->get_where('user_details_event_guest', [
-					'user_id' 	=> (int)$this->input->post('uid'),
-					'event_id' 	=> (int)$this->input->post('eid')
-				])->row_array())
-			) {
-				$this->json['error'] = _li('Details already submitted');
-				return;
-			} elseif (
-				$this->input->post('uid') &&
-				!empty($this->db->get_where('user_details_event_invites', [
-					'user_id' 	=> (int)$this->input->post('uid'),
-					'book_id' 	=> (int)$this->input->post('bid'),
-					'event_id' 	=> (int)$this->input->post('eid'),
-					'status' 	=> 1
-				])->row_array())
-			) {
-				$this->json['error'] = _li('The deadline for accepting the invitation is over, Thank You!');
-				return;
-			}
-
-			if ((!empty($this->input->post('uid')) && !empty($this->input->post('code'))) && !empty($user_info = $this->db->get_where('event_user_invite_code', [
-				'user_id'	=> (int)$this->input->post('uid'),
-				'code'		=> $this->input->post('code'),
-			])->row_array())) {
-				$user_info = $this->user_model->get($user_info['user_id']);
-			} else {
-				$user_info = $this->user_model->get($this->session->userdata('user_id'));
-			}
-
-			if (!empty($user_info)) {
-				$book_info = [];
-
-				if ($this->input->post('bid')) {
-					$book_info = $this->book_model->get($this->input->post('bid'));
-
-					if (empty($book_info)) {
-						$this->json['error'] = _li('Invalid book detail');
-						return;
-					}
-				}
-
-				$site_info 		= $this->site_model->get($user_info['site_id']);
-				$state_info 	= $this->state_model->get($user_info['state_id']);
-				$city_info 		= $this->city_model->get($user_info['city_id']);
-				$referral_info 	= $this->user_referral_list_model->get_all(['user_id' => $user_info['id']]);
-
-				$this->json['user'] = [
-					'user_id'		=> $user_info['id'],
-					'user_email'	=> $user_info['email'],
-					'user_mobile'	=> $user_info['mobile'],
-					'user_name'		=> $user_info['first_name'] . ' ' . $user_info['last_name'],
-					'parent_name'	=> $user_info['parent_name'],
-					'site_code'		=> $site_info['site_code'] ?? '',
-					'site_id'		=> $site_info['id'] ?? '',
-					'school'		=> $site_info['name'] ?? '',
-					'state'			=> $state_info['name'] ?? '',
-					'city'			=> $city_info['name'] ?? '',
-					'state_id'		=> $state_info['id'] ?? '',
-					'city_id'		=> $city_info['id'] ?? '',
-					'grade'			=> $user_info['grade'] ?? '',
-					'grade_id'		=> $user_info['grade'] ?? '',
-					'section'		=> $user_info['section'] ?? '',
-					'section_id'	=> $user_info['section'] ?? '',
-					'image'			=> empty($user_info['image']) ? base_url('uploads/user_image/placeholder.png') : $this->config->item('s3_base_url') . 'public/' . $user_info['image'],
-					'book_id'		=> $book_info['id'] ?? '',
-					'book_name'		=> $book_info['name'] ?? '',
-					'author_name'	=> $book_info['author_name'] ?? '',
-					'author_image'	=> empty($book_info['author_image']) ? base_url('uploads/user_image/placeholder.png') : $this->config->item('s3_base_url') . 'public/' . $book_info['author_image'],
-					'user_referral'	=> ($referral_info['total'] >= USER_REFERRAL_LIMIT) ? false : true,
-					'form_end_date' => $form_invite_code['end_date'] ?? ''
-				];
-			} else {
-				$this->json['error'] = _li('Invalid url');
-			}
-		}
-	}
-
-	public function getUserProfileByCode() {
-		$this->form_validation->set_rules('eid', _l('event_id'), 'trim|numeric');
-		$this->form_validation->set_rules('uid', _l('user_id'), 'trim|required|numeric');
-		$this->form_validation->set_rules('form_code', _l('verification_code'), 'trim|required|min_length[8]|max_length[255]');
-		$this->form_validation->set_rules('code', _l('code'), 'trim|required|min_length[8]|max_length[255]');
-
-		self::_runFormValidation();
-
-		if (!$this->json) {
-			if (empty($form_invite_info = $this->db->get_where('event_form_invite_code', [
-				'event_id'	=> (int)$this->input->post('eid'),
-				'code'		=> $this->input->post('form_code'),
-			])->row_array()) || empty($form_invite_info['end_date'])) {
-				return $this->json['error'] = _li('Invalid Form');
-			}
-
-			if (!empty($form_invite_info) && $form_invite_info['end_date'] < date('Y-m-d H:i:s')) {
-				return $this->json['error'] = _li('Form Expired');
-			}
-
-			if (empty($invite_info = $this->db->get_where('event_user_invite_code', [
-				'user_id'	=> (int)$this->input->post('uid'),
-				'code'		=> $this->input->post('code'),
-			])->row_array())) {
-				return $this->json['error'] = _li('Invalid Url');
-			}
-
-			$user_info 		= $this->user_model->get($this->input->post('uid') ?? 0);
-			$site_info 		= $this->site_model->get($user_info['site_id']);
-			$state_info 	= $this->state_model->get($user_info['state_id']);
-			$city_info 		= $this->city_model->get($user_info['city_id']);
-			$referral_info 	= $this->user_referral_list_model->get_all(['user_id' => $user_info['id']]);
-
-			$this->json['user'] = [
-				'user_id'		=> $user_info['id'],
-				'user_email'	=> $user_info['email'],
-				'user_mobile'	=> $user_info['mobile'],
-				'user_name'		=> $user_info['first_name'] . ' ' . $user_info['last_name'],
-				'parent_name'	=> $user_info['parent_name'],
-				'site_code'		=> $site_info['site_code'] ?? '',
-				'site_id'		=> $site_info['id'] ?? '',
-				'school'		=> $site_info['name'] ?? '',
-				'state'			=> $state_info['name'] ?? '',
-				'city'			=> $city_info['name'] ?? '',
-				'state_id'		=> $state_info['id'] ?? '',
-				'city_id'		=> $city_info['id'] ?? '',
-				'grade'			=> $user_info['grade'] ?? '',
-				'grade_id'		=> $user_info['grade'] ?? '',
-				'section'		=> $user_info['section'] ?? '',
-				'section_id'	=> $user_info['section'] ?? '',
-				'image'			=> empty($user_info['image']) ? base_url('uploads/user_image/placeholder.png') : $this->config->item('s3_base_url') . 'public/' . $user_info['image'],
-				'book_id'		=> $book_info['id'] ?? '',
-				'book_name'		=> $book_info['name'] ?? '',
-				'author_name'	=> $book_info['author_name'] ?? '',
-				'author_image'	=> empty($book_info['author_image']) ? base_url('uploads/user_image/placeholder.png') : $this->config->item('s3_base_url') . 'public/' . $book_info['author_image'],
-				'user_referral'	=> ($referral_info['total'] >= USER_REFERRAL_LIMIT) ? false : true,
-				'form_end_date' => $form_invite_code['end_date'] ?? ''
-			];
 		}
 	}
 
@@ -1175,6 +860,8 @@ trait User {
 				'is_enrol_user_enable'	=> 0,
 				'is_referral'			=> 0,
 			];
+
+			self::_getBetaAccess();
 		}
 	}
 
@@ -1192,6 +879,7 @@ trait User {
 				'user_email'	=> $user_info['email'],
 				'user_mobile'	=> $user_info['mobile'],
 				'user_role_id'	=> $user_info['role_id'],
+				'user_address_id'=> $user_info['address_id'],
 				'user_role'		=> get_user_role_by_id($user_info['role_id']),
 				'user_name'		=> $user_info['first_name'] . ' ' . $user_info['last_name'],
 				'user_site'		=> $user_info['site_id'] ?? 0,
@@ -1249,5 +937,16 @@ trait User {
 				'is_school'				=> 0,
 			];
 		}
+	}
+
+	private function _getBetaAccess() {
+		$locale = self::getCountry(true);
+		$states = explode(',', get_settings('beta_module_states'));
+
+		if (empty($states)) return;
+		if (empty($locale['region'])) return;
+		if (!in_array($locale['region'], $states)) return;
+
+		$this->json['user']['beta_access'] = ['cart'];
 	}
 }

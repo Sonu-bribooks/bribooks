@@ -1994,5 +1994,16 @@
     "select_web_notification": "Select web notification",
     "web_notification": "Web notification",
     "create_web_notification": "Create web notification",
-    "create_app_notification": "Create app notification"
+    "create_app_notification": "Create app notification",
+    "general": "General",
+    "us": "Us",
+    "ami_personal_note": "Ami personal note",
+    "wnp_communicaton_kit": "Wnp communicaton kit",
+    "no_pages": "No pages",
+    "==": "==",
+    ">": ">",
+    "<": "<",
+    ">=": ">=",
+    "<=": "<=",
+    "announcement_add": "Announcement add"
 }

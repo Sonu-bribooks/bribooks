@@ -174,20 +174,22 @@ trait GlobalOrders {
 		$json['recordsFiltered'] 	= $results['total'];
 
 		foreach ($results['rows'] ?? [] as $key => $result) {
-			$products = $this->order_model->getProducts($result['id']);
+			$products 	= $this->order_model->getProducts($result['id']);
+			$site_info 	= $this->site_model->get($result['site_id']);
 
-			$site_info = $this->site_model->get($result['site_id']);
-
-			$printer_info = $this->user_model->get($result['assign_printer_id']);
-			$printer_assign_info = $this->printer_assign_log_model->get_all([
+			$printer_info 			= $this->user_model->get($result['assign_printer_id']);
+			$printer_assign_info 	= $this->printer_assign_log_model->get_all([
 				'order_id'	=> $result['id'],
 			])['rows'];
 
-			$customer_info = $this->user_model->get($result['user_id']);
+			$customer_info 			= $this->user_model->get($result['user_id']);
 
-			$printer_assign_info = !empty($printer_assign_info[0]) ? $printer_assign_info[0] : [];
+			$printer_assign_info 	= !empty($printer_assign_info[0]) ? $printer_assign_info[0] : [];
 
 			$shipping_tracking_info = json_decode($result['shipping_tracking_info'], true);
+
+			$coupon_info 			= $this->coupon_model->get($result['coupon_id']);
+			$coupon_row_color 		= !empty($coupon_info['color']) ? $coupon_info['color']: '';
 
 			$json['data'][] = [
 				'#'					=> self::_renderCheckBox($result, $products),
@@ -201,6 +203,7 @@ trait GlobalOrders {
 				'printer'          	=> _o_printer($result, $printer_info, $printer_assign_info),
 				'history'			=> self::_getHistory($result['id']),
 				'actions'			=> _oa_buttons($result, $products, $shipping_tracking_info),
+				'coupon_row_color'  => $coupon_row_color,
 			];
 		}
 

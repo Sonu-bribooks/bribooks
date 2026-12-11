@@ -120,4 +120,157 @@ trait Notification {
 			];
 		}
 	}
+
+	public function getUserWebNotification() {
+		if (!$this->json) {
+
+			$unique_code = $this->input->post('code') ?? '';
+			$user_id = (int)$this->session->userdata('user_id');
+
+			$page = max(1, (int)($this->input->post('page') ?? 1));
+
+			$limit = 16;
+			$start = ($page - 1) * $limit;
+
+			log_kb(['log_data_web_push::' => [$unique_code, $user_id]]);
+
+			if (empty($unique_code) && empty($user_id)) {
+				$this->json['error'] = _li('Please provide valid Code');
+				return;
+			}
+
+			$this->load->model('common/WebNotification_model', 'web_notification_model');
+
+			$filter_data = [
+				'start' => $start,
+				'limit' => $limit,
+				'sort'  => 'web_notification.date_added',
+				'order' => 'DESC'
+			];
+
+			if (!empty($unique_code)) {
+				$filter_data['unique_code'] = $unique_code;
+			} else {
+				$filter_data['user_id'] = $user_id;
+			}
+
+			$results = $this->web_notification_model->get_all($filter_data);
+
+			if (!empty($unique_code)) {
+				if (!empty($results['rows'])) {
+					$web_noti_info = $results['rows'][0];
+					$this->json['notifications'] = [
+						'id'				=> $web_noti_info['id'],
+						'unique_code'		=> $web_noti_info['unique_code'],
+						'title'				=> $web_noti_info['title'],
+						'message'			=> $web_noti_info['message'],
+						'attachment_type'	=> $web_noti_info['attachment_type'] ? strtolower($web_noti_info['attachment_type']) : '',
+						'attachment_file'	=> $web_noti_info['attachment_file'],
+						'status'			=> $web_noti_info['status'],
+						'date_added'		=> $web_noti_info['date_added'],
+					];
+
+				} else {
+					$this->json['error'] = _li('Invalid Code');
+				}
+
+			} else {
+				$this->json['notifications'] = array_map(function($item) {
+					return [
+						'id'				=> $item['id'],
+						'unique_code'		=> $item['unique_code'],
+						'title'				=> $item['title'],
+						'message'			=> $item['message'],
+						'attachment_type'	=> $item['attachment_type'] ? strtolower($item['attachment_type']) : '',
+						'attachment_file'	=> $item['attachment_file'],
+						'status'			=> $item['status'],
+						'date_added'		=> $item['date_added'],
+					];
+				}, $results['rows'] ?? []);
+
+				$this->json['total'] = $results['total'];
+			}
+		}
+	}
+
+	public function getAnnouncements() {
+		if (!$this->json) {
+			$this->load->model('user/UserAnnouncements_model', 'user_announcement_model');
+			$this->load->model('common/Marketing_model', 'marketing_model');
+
+			if (!empty($this->input->post('user_id'))) {
+				$user_id 	= (int)$this->input->post('user_id');
+				$module		= 'user_announcement_url_' . $user_id;
+			} else {
+				$user_id 	= $this->session->userdata('user_id') ?? 0;
+				$module		= 'user_announcement_' . $user_id;
+			}
+
+			$announcement_info = $this->user_announcement_model->getByUserId($user_id);
+
+			$data = null;
+
+			if (!empty($announcement_info)) {
+				$is_no_attachment = empty($attachment_type) || in_array(strtoupper($announcement_info['attachment_type'] ?? ''), ['NONE','NULL'], true);
+
+				$data = [
+					'id'			  	=> $announcement_info['id'] ?? 0,
+					'template_id'	 	=> $announcement_info['template_id'] ?? '',
+					'user_id'		 	=> $announcement_info['user_id'] ?? 0,
+					'subject'		 	=> $announcement_info['subject'] ?? '',
+					'message'		 	=> $announcement_info['message'] ?? '',
+					'url'			 	=> $announcement_info['url'] ?? '',
+					'cta_button'	  	=> $announcement_info['cta_button'] ?? '',
+					'attachment_type' 	=> $is_no_attachment ? '' : $announcement_info['attachment_type'] ?? '',
+					'attachment_file' 	=> $is_no_attachment ? '' : ($announcement_info['attachment_file'] ?? ''),
+					'status'		  	=> $announcement_info['status'] ?? '',
+					'date_added'	  	=> $announcement_info['date_added'] ?? '',
+					'date_modified'   	=> $announcement_info['date_modified'] ?? '',
+				];
+			}
+
+			$this->json['announcement'] = $data;
+
+			CI_Events::trigger('access_log', [
+				'module'	=> $module
+			]);
+		}
+	}
+
+	public function getUserAppNotifications() {
+		if (!$this->json) {
+			if (!empty($this->session->userdata('user_id'))) {
+				$this->load->model('user/UserAppNotification_model', 'user_app_notification_model');
+
+				$attachment_types = [
+					1 => 'image',
+					2 => 'document',
+					3 => 'video',
+				];
+
+				$this->json['notifications'] = array_map(function($item) {
+					return [
+						'id'				=> $item['id'],
+						'title'				=> $item['title'],
+						'body'				=> $item['body'],
+						'url'				=> $item['url'],
+						'message'			=> $item['message'],
+						'attachment_type'	=> $item['attachment_type'],
+						'attachment_file'	=> $item['attachment_type'] ? (strpos($item['attachment_file'], 'https') !== false ? $item['attachment_file'] : base_url(strpos($item['attachment_file'] , 'uploads') !== false
+							? $item['attachment_file']
+							: 'uploads/gallery/' . $item['attachment_file']
+						)) : '',
+						'date_added'		=> $item['date_added'],
+					];
+				}, $this->user_app_notification_model->get_all([
+					'user_id' 	=> (int)$this->session->userdata('user_id'),
+					'start'		=> 0,
+					'limit'		=> 16,
+				])['rows'] ?? []);
+			} else {
+				$this->json['login'] = true;
+				$this->json['error'] = _li('Invalid user!');
+			}
+		}
+	}
 }

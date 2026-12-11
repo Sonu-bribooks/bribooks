@@ -23,6 +23,10 @@ trait CommunicationKit {
 			$info['book'] = json_decode($info['book'], true);
 		}
 
+		if (!empty($info['wnp'])) {
+			$info['wnp'] = json_decode($info['wnp'], true);
+		}
+
 		if (!empty($info['event_exhibition'])) {
 			$info['event_exhibition'] = json_decode($info['event_exhibition'], true);
 		}
@@ -33,8 +37,8 @@ trait CommunicationKit {
 			'key'		=> 'user_communicaton_kit',
 			'label'		=> _l('user_communicaton_kit'),
 			'required'	=> false,
-			'accordion'	=> true,
 			'fields'	=> self::_renderUserCommunicationFields($info, 'user'),
+			'variables'	=> ['site_id', 'school_id', 'event_id', 'name', 'grade', 'section', 'email', 'mobile', 'parent_name', 'username', 'buyer_book_name', 'buyer_book_author_name', 'reviewer_book_name', 'reviewer_book_author_name', 'password', 'state', 'city', 'student_url', 'event_slug', 'student_url_link', 'qrcode_url', 'school_dashboard_url', 'teacher_dashboard_url'],
 		];
 
 		$data['communication_kit_fields']['user_communication_kit'] = $this->load->view('backend/admin/event/stage/generic', $data, true);
@@ -47,8 +51,8 @@ trait CommunicationKit {
 			'key'		=> 'school_communicaton_kit',
 			'label'		=> _l('school_communicaton_kit'),
 			'required'	=> false,
-			'accordion'	=> true,
 			'fields'	=> self::_renderSchoolCommunicationFields($info, 'school'),
+			'variables'	=> ['site_id', 'school_id', 'event_id', 'authorized_person', 'school_name', 'owner_name', 'email', 'mobile', 'state', 'city', 'designation', 'student_url', 'qrcode_url', 'event_slug', 'qrcode_file', 'student_url_link', 'school_dashboard_url', 'teacher_dashboard_url', 'telecaller_name', 'telecaller_email', 'telecaller_mobile'],
 		];
 
 		$data['communication_kit_fields']['school_communication_kit'] = $this->load->view('backend/admin/event/stage/generic', $data, true);
@@ -61,11 +65,26 @@ trait CommunicationKit {
 			'key'		=> 'book_communicaton_kit',
 			'label'		=> _l('book_communicaton_kit'),
 			'required'	=> false,
-			'accordion'	=> true,
 			'fields'	=> self::_renderBookCommunicationFields($info, 'book'),
+			'variables'	=> ['book_name', 'author_name', 'book_slug', 'url', 'coupon_percent', 'duration', 'coupon', 'date', 'duration_time', 'event_id', 'book_id', 'user_id'],
 		];
 
 		$data['communication_kit_fields']['book_communicaton_kit'] = $this->load->view('backend/admin/event/stage/generic', $data, true);
+
+		unset($data['fields']);
+
+		// WNP Trigger
+		$data['fields'][] = [
+			'type'		=> 'group',
+			'key'		=> 'wnp_communicaton_kit',
+			'label'		=> _l('wnp_communicaton_kit'),
+			'required'	=> false,
+			'hide'		=> empty($info['wnp']),
+			'fields'	=> self::_renderWNPCommunicationFields($info, 'wnp'),
+			'variables' => ['first_name', 'date', 'no_pages'],
+		];
+
+		$data['communication_kit_fields']['wnp_communicaton_kit'] = $this->load->view('backend/admin/event/stage/generic', $data, true);
 
 		unset($data['fields']);
 
@@ -75,8 +94,9 @@ trait CommunicationKit {
 			'key'		=> 'event_exhibition',
 			'label'		=> _l('event_exhibition'),
 			'required'	=> false,
-			'accordion'	=> true,
+			'hide'		=> empty($info['event_exhibition']),
 			'fields'	=> self::_renderExhibitionCommunicationFields($info, 'event_exhibition'),
+			'variables'	=> ['event_id', 'mobile', 'email', 'first_name', 'last_name'],
 		];
 
 		$data['communication_kit_fields']['event_exhibition'] = $this->load->view('backend/admin/event/stage/generic', $data, true);
@@ -121,6 +141,10 @@ trait CommunicationKit {
 
 			if (is_array($data['book'])) {
 				$data['book'] = json_encode($data['book']);
+			}
+
+			if (is_array($data['wnp'])) {
+				$data['wnp'] = json_encode($data['wnp']);
 			}
 
 			if (is_array($data['event_exhibition'])) {
@@ -169,10 +193,10 @@ trait CommunicationKit {
 			];
 		}
 
-		if (in_array($type, ['book'])) {
+		if (in_array($type, ['book', 'wnp'])) {
 			return [
 				[
-					'label'	=> _l('personal_note'),
+					'label'	=> _l('ami_personal_note'),
 					'value'	=> 'personal_note',
 				],
 			];
@@ -189,8 +213,28 @@ trait CommunicationKit {
 	}
 
 	private function _renderCommunicationFields($index = 0, $info = [], $type = 'user') {
-		$notification_template_info	= $this->notification_model->getById($info[$type][$index]['web_notification_id'] ?? 0) ?? [];
+		$notification_template_info	= !empty($info[$type][$index]['web_notification_id'])
+			? $this->notification_model->getById($info[$type][$index]['web_notification_id'] ?? 0)
+			: [];
+
 		return [
+			[
+				'type'		=> 'select',
+				'key'		=> sprintf('%s[%d][email][template]', $type, $index),
+				'label'		=> _l('email_template'),
+				'required'	=> true,
+				'value'		=> $info[$type][$index]['email']['template'] ?? 'general',
+				'options'	=> [
+					[
+						'label'	=> _l('general'),
+						'value'	=> 'general',
+					],
+					[
+						'label'	=> _l('us'),
+						'value'	=> 'us',
+					],
+				],
+			],
 			[
 				'type'		=> 'text',
 				'key'		=> sprintf('%s[%d][email][subject]', $type, $index),
@@ -298,7 +342,7 @@ trait CommunicationKit {
 				'key'		=> sprintf('%s[%d][app_notification][heading]', $type, $index),
 				'label'		=> _l('app_notification_heading'),
 				'required'	=> false,
-				'value'		=> $info[$type][$index]['app_notification']['template'] ?? '',
+				'value'		=> $info[$type][$index]['app_notification']['heading'] ?? '',
 			],
 			[
 				'type'		=> 'textarea',
@@ -325,24 +369,6 @@ trait CommunicationKit {
 		$fields 	= [];
 		$items 		= $info[$type] ?? [''];
 		$index 		= 0;
-		$tags		= [
-			[
-				'label' => 'mobile',
-				'value' => _l('mobile')
-			],
-			[
-				'label' => 'laptop',
-				'value' => _l('laptop')
-			],
-			[
-				'label' => 'mobile_earlyaccess',
-				'value' => _l('mobile_earlyaccess')
-			],
-			[
-				'label' => 'laptop_earlyaccess',
-				'value' => _l('laptop_earlyaccess')
-			],
-		];
 
 		foreach ($items as $item) {
 			$fields[] = array_merge([
@@ -355,7 +381,7 @@ trait CommunicationKit {
 						'value' => $item,
 						'label' => $item
 					], $info[$type][$index]['tags']) : '',
-					'options'	=> $tags,
+					'options'	=> [],
 					'ajax_url'	=> base_url('admin/ajax_search_user_tag/text')
 				],
 			], self::_renderCommunicationFields($index, $info, $type));
@@ -560,6 +586,87 @@ trait CommunicationKit {
 		return $fields;
 	}
 
+	private function _renderWNPCommunicationFields($info = [], $type = 'wnp') {
+		$fields 	= [];
+
+		$items 		= $info[$type] ?? [''];
+
+		$index = 0;
+
+		foreach ($items as $item) {
+			$fields[] = array_merge([
+				[
+					'type'		=> 'text',
+					'key'		=> sprintf('%s[%d][no_pages]', $type, $index),
+					'label'		=> _l('no_pages'),
+					'required'	=> false,
+					'value'		=> $info[$type][$index]['no_pages'] ?? '',
+				],
+				[
+					'type'		=> 'select',
+					'key'		=> sprintf('%s[%d][duration_type]', $type, $index),
+					'label'		=> _l('duration_type'),
+					'required'	=> true,
+					'value'		=> $info[$type][$index]['duration_type'] ?? 'minutes',
+					'options'	=> [
+						[
+							'label'	=> _l('minutes'),
+							'value'	=> 'minutes',
+						],
+						[
+							'label'	=> _l('hours'),
+							'value'	=> 'hours',
+						],
+						[
+							'label'	=> _l('days'),
+							'value'	=> 'days',
+						],
+					],
+				],
+				[
+					'type'		=> 'number',
+					'key'		=> sprintf('%s[%d][alert_duration]', $type, $index),
+					'label'		=> _l('alert_duration'),
+					'required'	=> false,
+					'value'		=> $info[$type][$index]['alert_duration'] ?? '',
+				],
+				[
+					'type'		=> 'select',
+					'key'		=> sprintf('%s[%d][alert_condition]', $type, $index),
+					'label'		=> _l('alert_condition'),
+					'required'	=> false,
+					'value'		=> $info[$type][$index]['alert_condition'] ?? '',
+					'options'	=> [
+						[
+							'label'	=> _l('=='),
+							'value'	=> '==',
+						],
+						[
+							'label'	=> _l('>'),
+							'value'	=> '>',
+						],
+						[
+							'label'	=> _l('<'),
+							'value'	=> '<',
+						],
+						[
+							'label'	=> _l('>='),
+							'value'	=> '>=',
+						],
+						[
+							'label'	=> _l('<='),
+							'value'	=> '<=',
+						],
+					],
+				],
+			], self::_renderCommunicationFields($index, $info, $type));
+
+			++$index;
+		}
+
+		return $fields;
+	}
+
 	private function _renderExhibitionCommunicationFields($info = [], $type = 'event_exhibition') {
 		$fields 	= [];
 
@@ -574,7 +681,7 @@ trait CommunicationKit {
 					'key'		=> sprintf('%s[%d][type]', $type, $index),
 					'label'		=> _l('user_type'),
 					'required'	=> true,
-					'value'		=> $info['event_exhibition'][$index]['type'] ?? '',
+					'value'		=> $info[$type][$index]['type'] ?? '',
 					'options'	=> [
 						[
 							'label'	=> _l('user'),
@@ -599,11 +706,6 @@ trait CommunicationKit {
 	}
 
 	private function _validateEventCommunicationKitForm($id = 0) {
-		// $this->form_validation->set_rules('user[laptop_email][subject]', _l('user_laptop_email_subject'), 'trim|required|min_length[3]|max_length[128]');
-		// $this->form_validation->set_rules('user[laptop_email][message]', _l('user_laptop_email_message'), 'trim|required|min_length[3]|max_length[3000]');
-		// $this->form_validation->set_rules('user[mobile_email][subject]', _l('user_mobile_email_subject'), 'trim|required|min_length[3]|max_length[128]');
-		// $this->form_validation->set_rules('user[mobile_email][message]', _l('user_mobile_email_message'), 'trim|required|min_length[3]|max_length[3000]');
-
 		$valid = $this->form_validation->run();
 
 		!$valid && ($this->json['errors'] = $this->form_validation->error_array());

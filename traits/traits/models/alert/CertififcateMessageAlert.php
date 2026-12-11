@@ -22,7 +22,7 @@ trait CertififcateMessageAlert {
 		}
 
 		$medallion_url = $medallion_order_code
-			? vsprintf(USER_URL . 'medallionconfirmation?uid=%s&code=%s&oid=%s', [
+			? vsprintf(USER_URL . 'medallionconfirmation/?uid=%s&code=%s&oid=%s', [
 				$author_info['id'],
 				$author_info['verification_code'],
 				$medallion_order_code,
@@ -55,29 +55,28 @@ trait CertififcateMessageAlert {
 					(strtolower($certificate_template_info['challenge_type']) == 'school') ? $author_info['site_id'] : ($author_info[sprintf('%s_id', strtolower($certificate_template_info['challenge_type']))] ?? 0),
 					(int)$book_info['user_id'] ?? 0,
 					(int)$book_info['id'] ?? 0,
-
 				);
 			}
 		}
 
 		$email_attachment			= !empty($template_info['attachment']) ? json_decode($template_info['attachment'], true) : [];
-
 		$variables = [
 			'author_name'			=> $book_info['author_name'] ?? '',
 			'author_first_name'		=> $book_info['author_name'] ?? '',
 			'book_name'				=> $book_info['name'] ?? '',
 			'book_isbn'				=> $book_info['isbn'] ?? '',
-			'book_url'				=> sprintf('%sbookstore/%s', USER_URL, $book_info['slug']),
+			'book_url'				=> sprintf('%sbookstore/%s', USER_URL, $book_info['slug'] . '/'),
 			'book_sold_count'		=> $sold,
 			'copies_sold'			=> $sold,
-			'certificate_url'		=> USER_URL . 'account/mycertificates' ,
+			'certificate_url'		=> USER_URL . 'account/mycertificates/',
 			'medallion_name'		=> $medallion_info['name'] ?? '',
 			'medallion_url'			=> $medallion_url,
 			'school_name'			=> $site_info['name'] ?? '',
 			'state'					=> $state_info['name'] ?? '',
 			'city'					=> $city_info['name'] ?? '',
 			'league_url'			=> $league_url,
-			'date'					=> date('Y-m-d')
+			'date'					=> date('d M, Y'),
+			'user_id'				=> $author_info['id']
 		];
 
 		$title 					= self::formatCertificateMessage(trim($template_info['subject']), $variables);
@@ -108,6 +107,14 @@ trait CertififcateMessageAlert {
 			$attachment
 		);
 
+		if (!empty($template_info['web_notification_id'])) {
+			$url = self::_createWebNotification($template_info['web_notification_id'], $variables);
+
+			if (!empty($url)) {
+				$variables['n_url'] = $url;
+			}
+		}
+
 		if (!empty($template_info['whatsapp_template_id'])) {
 			if ($template_info['whatsapp_gateway'] == 'onextel') {
 				self::sendOnextelWhatsappMessage(
@@ -128,38 +135,41 @@ trait CertififcateMessageAlert {
 			}
 		}
 
-		if(!empty($template_info['app_notification_heading']) && !empty($template_info['app_notification_message'])) {
-			CI_Events::trigger('create_app_notification', [
-				'user_id'				=> $author_info['id'],
-				'data'					=> [
-					'title'					=> self::formatCertificateMessage(trim($template_info['app_notification_heading']), $variables),
-					'message'				=> self::formatCertificateMessage(trim($template_info['app_notification_message']), $variables),
-					'url'					=> USER_URL . 'account/mycertificates',
-				],
+		if (!empty($template_info['sms_gateway']) && !empty($template_info['sms_message']) && !empty($template_info['sms_template_id'])) {
+			if (!empty($variables['certificate_url'])) {
+				$short_code 					= gen_short_url([$variables['certificate_url']])[$variables['certificate_url']] ?? '';
+				$variables['certificate_url'] 	= str_replace('uat.', '', USER_URL) . 'BRBOKS/' . $short_code . '/';
+			}
+
+			if (!empty($variables['n_url'])) {
+				$short_code 			= gen_short_url([$variables['n_url']])[$variables['n_url']] ?? '';
+				$variables['n_url'] 	= str_replace('uat.', '', USER_URL) . 'BRBOKS/' . $short_code . '/';
+			}
+
+			$sms_message = format_message_with_data($template_info['sms_message'], $variables);
+
+			log_kb(['CertififcateMessageAlert::certificate::create::sms::' => [
+				'mobile' 		=> $mobile,
+				'message' 		=> $sms_message,
+				'gateway' 		=> $template_info['sms_gateway'],
+				'template_id'	=> $template_info['sms_template_id'],
+			]]);
+
+			self::sms([
+				'mobile' 		=> $mobile,
+				'message' 		=> $sms_message,
+				'gateway' 		=> $template_info['sms_gateway'],
+				'template_id'	=> $template_info['sms_template_id'],
 			]);
 		}
 
-		if(!empty($template_info['web_notification_id'])) {
-			$this->load->model('common/Notification_model', 'notification_model');
+		if (!empty($template_info['app_notification_heading']) && !empty($template_info['app_notification_message'])) {
+			$app_notification_info = [
+				'heading'	=> $template_info['app_notification_heading'],
+				'message'	=> $template_info['app_notification_message'],
+			];
 
-			$notification_template_info 	= $this->notification_model->getById($template_info['web_notification_id']);
-			
-			if(empty($notification_template_info))  return;
-			
-			CI_Events::trigger('create_web_notification', [
-				'user_id'				=> $author_info['id'],
-				'notification_id'		=> $template_info['web_notification_id'],
-				'type'					=> 'user',
-				'data'					=> [
-					'title'					=> self::formatCertificateMessage(trim($notification_template_info['subject']), $variables),
-					'message'				=> self::formatCertificateMessage(trim($notification_template_info['message']), $variables),
-					'attachment_type'		=> $notification_template_info['attachment_type'] ?? '',
-					'attachment_url'		=> !empty($notification_template_info['attachment_file']) 
-						? ($CI->config->item('cloudfront_url') . $CI->config->item('s3_user_gallery') . $notification_template_info['attachment_file']) 
-						: '',
-					'url'					=> USER_URL . 'account/mycertificates',
-				],
-			]);
+			self::_createAppNotification($app_notification_info, $variables);
 		}
 	}
 
@@ -179,11 +189,10 @@ trait CertififcateMessageAlert {
 			$state_info = $this->state_model->get($author_info['state_id']);
 			$city_info 	= $this->city_model->get($author_info['city_id']);
 
-			$mobile = $author_info['mobile'];
-			$email  = $author_info['email'];
+			$mobile 	= $author_info['mobile'];
+			$email  	= $author_info['email'];
 
-			$event_info 	= $this->event_model->get($template_info['event_id']);
-
+			$event_info	= $this->event_model->get($template_info['event_id']);
 			$league_url = '';
 
 			if (!empty($template_info['challenge_id']) && !empty($template_info['challenge_type'])) {
@@ -200,7 +209,6 @@ trait CertififcateMessageAlert {
 						(strtolower($template_info['challenge_type']) == 'school') ? $author_info['site_id'] : ($author_info[sprintf('%s_id', strtolower($template_info['challenge_type']))] ?? 0),
 						(int)$book_info['user_id'] ?? 0,
 						(int)$book_info['id'] ?? 0,
-
 					);
 				}
 			}
@@ -211,15 +219,16 @@ trait CertififcateMessageAlert {
 				'author_first_name'		=> $book_info['author_name'] ?? '',
 				'book_name'				=> $book_info['name'] ?? '',
 				'book_isbn'				=> $book_info['isbn'] ?? '',
-				'book_url'				=> sprintf('%sbookstore/%s', USER_URL, $book_info['slug']),
+				'book_url'				=> sprintf('%sbookstore/%s', USER_URL, $book_info['slug'] . '/'),
 				'book_sold_count'		=> !empty($data['sold']) ? abs($template_info['max_sold'] - $data['sold']) : '',
 				'copies_sold'			=> $data['sold'] ?? '',
-				'certificate_url'		=> USER_URL . 'account/mycertificates' ,
+				'certificate_url'		=> USER_URL . 'account/mycertificates/',
 				'school_name'			=> $site_info['name'] ?? '',
 				'state'					=> $state_info['name'] ?? '',
 				'city'					=> $city_info['name'] ?? '',
 				'league_url'			=> $league_url,
-				'date'					=> date('Y-m-d')
+				'date'					=> date('d M, Y'),
+				'user_id'				=> $author_info['id']
 			];
 
 			$title 					= self::formatCertificateMessage(trim($template_info['subject']), $variables);
@@ -250,6 +259,14 @@ trait CertififcateMessageAlert {
 				$attachment
 			);
 
+			if (!empty($template_info['web_notification_id'])) {
+				$url = self::_createWebNotification($template_info['web_notification_id'], $variables);
+
+				if (!empty($url)) {
+					$variables['n_url'] = $url;
+				}
+			}
+
 			if (!empty($template_info['whatsapp_template_id'])) {
 				if ($template_info['whatsapp_gateway'] == 'onextel') {
 					self::sendOnextelWhatsappMessage(
@@ -270,38 +287,41 @@ trait CertififcateMessageAlert {
 				}
 			}
 
-			if(!empty($template_info['app_notification_heading']) && !empty($template_info['app_notification_message'])) {
-				CI_Events::trigger('create_app_notification', [
-					'user_id'				=> $author_info['id'],
-					'data'					=> [
-						'title'					=> self::formatCertificateMessage(trim($template_info['app_notification_heading']), $variables),
-						'message'				=> self::formatCertificateMessage(trim($template_info['app_notification_message']), $variables),
-						'url'					=> USER_URL . 'account/mycertificates',
-					],
+			if (!empty($template_info['sms_gateway']) && !empty($template_info['sms_message']) && !empty($template_info['sms_template_id'])) {
+				if (!empty($variables['certificate_url'])) {
+					$short_code 					= gen_short_url([$variables['certificate_url']])[$variables['certificate_url']] ?? '';
+					$variables['certificate_url'] 	= str_replace('uat.', '', USER_URL) . 'BRBOKS/' . $short_code . '/';
+				}
+
+				if (!empty($variables['n_url'])) {
+					$short_code 			= gen_short_url([$variables['n_url']])[$variables['n_url']] ?? '';
+					$variables['n_url'] 	= str_replace('uat.', '', USER_URL) . 'BRBOKS/' . $short_code . '/';
+				}
+
+				$sms_message = format_message_with_data($template_info['sms_message'], $variables);
+
+				log_kb(['CertififcateMessageAlert::certificate::fomo::sms' => [
+					'mobile' 		=> $mobile,
+					'message' 		=> $sms_message,
+					'gateway' 		=> $template_info['sms_gateway'],
+					'template_id'	=> $template_info['sms_template_id'],
+				]]);
+
+				self::sms([
+					'mobile' 		=> $mobile,
+					'message' 		=> $sms_message,
+					'gateway' 		=> $template_info['sms_gateway'],
+					'template_id'	=> $template_info['sms_template_id'],
 				]);
 			}
 
-			if(!empty($template_info['web_notification_id'])) {
-				$this->load->model('common/Notification_model', 'notification_model');
+			if (!empty($template_info['app_notification_heading']) && !empty($template_info['app_notification_message'])) {
+				$app_notification_info = [
+					'heading'	=> $template_info['app_notification_heading'],
+					'message'	=> $template_info['app_notification_message'],
+				];
 
-				$notification_template_info 	= $this->notification_model->getById($template_info['web_notification_id']);
-				
-				if(empty($notification_template_info))  return;
-				
-				CI_Events::trigger('create_web_notification', [
-					'user_id'				=> $author_info['id'],
-					'notification_id'		=> $template_info['web_notification_id'],
-					'type'					=> 'user',
-					'data'					=> [
-						'title'					=> self::formatCertificateMessage(trim($notification_template_info['subject']), $variables),
-						'message'				=> self::formatCertificateMessage(trim($notification_template_info['message']), $variables),
-						'attachment_type'		=> $notification_template_info['attachment_type'] ?? '',
-						'attachment_url'		=> !empty($notification_template_info['attachment_file']) 
-							? ($CI->config->item('cloudfront_url') . $CI->config->item('s3_user_gallery') . $notification_template_info['attachment_file']) 
-							: '',
-						'url'					=> USER_URL . 'account/mycertificates',
-					],
-				]);
+				self::_createAppNotification($app_notification_info, $variables);
 			}
 		}
 	}

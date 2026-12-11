@@ -1,8 +1,147 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed');
 
 use Dompdf\Dompdf;
+use Meilisearch\Client;
 
 trait BookAlert {
+	public function bookWNP($data = []) {
+		log_kb(['BookAlert::wnp:' => $data]);
+
+		$page_id = $data['page_id'] ?? 0;
+		$book_id = $data['book_id'] ?? 0;
+
+		if (empty($book_info = $this->book_model->get($book_id))) return;
+		if (!empty($book_info['status'])) return;
+
+		if (empty($event_user_info = $this->event_user_model->get_all([
+			'user_id' 			=> $book_info['user_id'],
+			'is_active_event' 	=> true,
+		])['rows'][0] ?? [])) return;
+
+		if (
+			empty($event_info = $this->event_model->get($event_user_info['event_id'])) ||
+			empty($event_info['book_writing_end_date']) ||
+			$event_info['book_writing_end_date'] < date('Y-m-d H:i:s')
+		) return;
+
+		$this->load->model('event/EventCommunicationKit_model', 'event_communication_kit_model');
+
+		$communication_kits = json_decode($this->event_communication_kit_model->get_all([
+			'event_id' => $event_info['id']
+		])['rows'][0]['wnp'] ?? [], true);
+
+		if (empty($communication_kits)) return;
+
+		$no_pages = $this->db
+			->select('page.id')
+			->get_where('page',  [
+				'book_id'		=> (int)$book_id,
+				'_deleted'		=> 0,
+			])
+			->num_rows();
+		$no_pages *= 2;
+
+		foreach ($communication_kits as $index => $kit_info) {
+			if (!verifyCondition($kit_info['alert_condition'] ?? '>', $no_pages, $kit_info['no_pages'] ?? 1)) continue;
+
+			$code = vsprintf('eventWNPBookCron_%s_%s_%s_%s', [
+				$event_info['id'],
+				$book_id,
+				$kit_info['alert_duration'],
+				$kit_info['duration_type']
+			]);
+
+			if (!empty($this->cron_model->getByCode($code))) continue;
+
+			if (!empty($kit_info) && !empty($kit_info['alert_duration'])) {
+				$alert_duration  = sprintf('%s %s', $kit_info['alert_duration'], $kit_info['duration_type']);
+
+				$this->cron_model->add([
+					'code'			=> $code,
+					'action'		=> 'alert_model->eventWNPBookCron',
+					'data'			=> [$book_id, $page_id, $event_info['id'], ($kit_info['alert_duration'] ?? 0), $index],
+					'alert_date'	=> date('Y-m-d H:i:s', strtotime("+{$alert_duration}", strtotime(date('Y-m-d H:i:s')))),
+				]);
+			}
+		}
+	}
+
+	public function eventWNPBookCron($book_id = 0, $page_id = 0, $event_id = 0, $alert_duration = 0, $index = 0) {
+		log_kb(['BookAlert::eventWNPBookCron:' => [
+			$book_id,
+			$event_id,
+			$alert_duration,
+			$index,
+		]]);
+
+		if (empty($book_info = $this->book_model->get($book_id))) return;
+		if (empty($user_info = $this->user_model->get($book_info['user_id']))) return;
+
+		$book_id 	= $book_info['id'] ?? 0;
+		$no_pages 	= $this->db
+			->select('page.id')
+			->get_where('page',  [
+				'book_id'		=> (int)$book_id,
+				'_deleted'		=> 0,
+			])
+			->num_rows();
+		$no_pages *= 2;
+
+		$this->load->model('event/EventCommunicationKit_model', 'event_communication_kit_model');
+
+		$communication_kits = $this->event_communication_kit_model->get_all([
+			'event_id' => $event_id
+		])['rows'][0]['wnp'] ?? '';
+
+		if (empty($communication_kits)) return;
+
+		$communication_kits = json_decode($communication_kits, true);
+		$kit_info 			= $communication_kits[$index] ?? [];
+
+		if (empty($kit_info)) return;
+
+		if (!verifyCondition($kit_info['alert_condition'] ?? '>', $no_pages, $kit_info['no_pages'] ?? 1)) return;
+
+		$data 		= [
+			'first_name'			=> $user_info['first_name'],
+			'no_pages'				=> $user_info['no_pages'],
+			'book_name'	  			=> $book_info['name'] ?? '',
+			'author_name'	  		=> $book_info['author_name'] ?? '',
+			'date'	  				=> date('M j, Y'),
+			'event_id'	  			=> $event_id,
+			'book_id'	  			=> $book_id,
+			'user_id'	  			=> $book_info['user_id'],
+		];
+
+		log_kb(['BookAlert::eventWNPBookCron:log' => compact([
+			'kit_info',
+			'book_id',
+			'event_id',
+			'alert_duration',
+			'index',
+			'data',
+			'no_pages',
+		])]);
+
+		$attachments = [];
+
+		if (!empty($kit_info['email']['attachment'])) {
+			$this->load->model('event/EventBrochure_model', 'event_brochure_model');
+
+			$brochure_info 	= $this->event_brochure_model->get_all([
+				'event_id' => $event_id,
+			])['rows'][0] ?? [];
+			$attachments	= self::_getCommunicationKitPDF($data, $kit_info['email']['attachment'], $brochure_info);
+		}
+
+		self::_eventMessageAlert($kit_info, $data + [
+			'email'					=> $user_info['email'],
+			'mobile'				=> $user_info['mobile'],
+			'email_attachments'		=> $attachments,
+			'whatsapp_attachments'	=> $attachments,
+		]);
+	}
+
 	public function publishBook($book_id) {
 		if (empty($book_info = $this->book_model->get($book_id))) return;
 
@@ -28,16 +167,6 @@ trait BookAlert {
 			'publishBookWithoutOrderCron',
 			ENVIRONMENT == 'production' ? '+24 hours' : '+1 minutes'
 		);
-
-		// published book selling alert
-		// self::scheduleWhatsapp(
-		// 	[
-		// 		'id'		=> (int)$book_id,
-		// 		'schedule'	=> 12
-		// 	],
-		// 	'publishBookSellAlertCron',
-		// 	ENVIRONMENT == 'production' ? '+12 hours' : '+1 minutes'
-		// );
 	}
 
 	public function publishBookCron($book_id = 0) {
@@ -60,7 +189,7 @@ trait BookAlert {
 
 			$data['book_name'] 				= $book_info['name'];
 			$data['book_cover_image']		= $this->config->item('s3_base_url') . 'public/' . $book_info['cover_image'];
-			$data['book_url']				= USER_URL . 'bookstore/' . $book_info['slug'];
+			$data['book_url']				= USER_URL . 'bookstore/' . $book_info['slug'] . '/';
 			$data['logo_url']				= site_url('uploads/system/logo-light.png');
 			$data['author_name']			= $book_info['author_name'];
 			$data['author_city']			= $user_info['city'] ?? 'city';
@@ -74,6 +203,30 @@ trait BookAlert {
 			]);
 
 			self::_resetBookCaches($book_info);
+			self::createBookSearchIndex($book_info);
+		}
+	}
+
+	public function createBookSearchIndex($book_info = []) {
+		try {
+			$client = new Client(
+				'http://172.31.42.71:7700',
+				'bbsearchfgbcspig61965berbh4424as'
+			);
+
+			$index 	= $client->index(sprintf('%s_books', ENVIRONMENT === 'production' ? 'prod' : 'dev'));
+			$result = $index->addDocuments([
+				[
+					'id' 		=> $book_info['id'],
+					'name' 		=> $book_info['name'],
+					'author' 	=> $book_info['author_name'],
+					'genre' 	=> $book_info['genre'],
+					'category' 	=> $book_info['category'],
+				]
+			]);
+			log_kb(['createBookSearchIndex::success' => [$result, $book_info['id']]]);
+		} catch (Exception $e) {
+			log_kb(['createBookSearchIndex::error' => $e->getMessage()]);
 		}
 	}
 
@@ -104,8 +257,6 @@ trait BookAlert {
 
 		// generate pdf
 		$html = $this->load->view('backend/admin/books/cover', $data, true);
-		// echo $html;
-		// die;
 
 		$dompdf = new Dompdf([
 			// 'debugLayout' 	=> true,
@@ -133,9 +284,6 @@ trait BookAlert {
 		);
 
 		$dompdf->render();
-
-		// $dompdf->stream('book_' . (ENVIRONMENT !== 'production' ? 't_' : '') . (int)$book_info['id'] . '.pdf');
-		// exit;
 
 		// Render the HTML as PDF
 		$output = $dompdf->output();
@@ -246,7 +394,7 @@ trait BookAlert {
 			$data['subheading']	 	= '';
 			$data['subheading']	 	= '';
 			$data['content']		= self::formatEmailMessage('book_selling_communication', [
-				'url'   => USER_URL . 'bookstore/' . $book_info['slug'],
+				'url'   => USER_URL . 'bookstore/' . $book_info['slug'] . '/',
 			]);
 			$data['link']		   	= '';
 			$data['link_text']	  	= '';
@@ -422,7 +570,7 @@ trait BookAlert {
 	}
 
 	public function bookReviewedCron($review_id = 0) {
-		$this->load->model('book/Review_model', 'review_model');
+		$this->load->model('review/Review_model', 'review_model');
 
 		if (
 			!empty($review_info = $this->review_model->get($review_id)) &&
@@ -438,7 +586,7 @@ trait BookAlert {
 				'book'			=> [
 					'name'			=> $book_info['name'],
 					'author_name'	=> $book_info['author_name'],
-					'url'			=> USER_URL . 'bookstore/' . $book_info['slug'],
+					'url'			=> USER_URL . 'bookstore/' . $book_info['slug'] . '/',
 				],
 				'review'			=> [
 					'author_name'	=> $review_info['author'],
@@ -488,7 +636,9 @@ trait BookAlert {
 
 			if (empty($communication_kits)) return;
 
+			log_kb(['BookAlert::communication_kit_count' => count($communication_kits), 'book_info' => $book_info]);
 			foreach ($communication_kits as $index => $kit_info) {
+				log_kb(['BookAlert::communication_kit_info' => $kit_info]);
 				$code = sprintf('eventPublishBookCron_%s_%s', $book_id, $kit_info['alert_duration']);
 
 				if (!empty($kit_info['book_version']) && ($book_info['version'] != $kit_info['book_version'])) continue;
@@ -514,8 +664,18 @@ trait BookAlert {
 	}
 
 	public function eventPublishBookCron($book_id = 0, $event_id = 0, $alert_duration = 0, $index = 0) {
+		log_kb(['eventPublishBookCron::log' => [
+			$book_id,
+			$event_id,
+			$alert_duration,
+			$index,
+		]]);
+
 		if (empty($book_info = $this->book_model->get($book_id))) return;
 		if (empty($user_info = $this->user_model->get($book_info['user_id']))) return;
+
+		self::createBookSearchIndex($book_info);
+		self::_resetBookCaches($book_info);
 
 		$this->load->model('event/EventCommunicationKit_model', 'event_communication_kit_model');
 		$this->load->model('order/Coupon_model', 'coupon_model');
@@ -531,6 +691,8 @@ trait BookAlert {
 
 		if (empty($kit_info)) return;
 
+		log_kb(['EventPublishedBook::kit_info::' => $kit_info]);
+
 		if (strpos(strtolower($kit_info['alert_condition']), 'coupon') !== false) {
 			if (empty($coupon_info = $this->coupon_model->get_all([
 				'event_id' 		=> $event_id,
@@ -541,6 +703,7 @@ trait BookAlert {
 			if ($kit_info['alert_condition'] === 'coupon_not_used' && !empty($coupon_info['used_count'])) {
 				return;
 			} elseif ($kit_info['alert_condition'] === 'coupon_used' && empty($coupon_info['used_count'])) {
+				log_kb(['EventPublishedBook::coupon_used::' => $coupon_info]);
 				return;
 			}
 		}
@@ -557,13 +720,14 @@ trait BookAlert {
 			'url'	  				=> $book_url,
 			'coupon_percent'	  	=> $kit_info['coupon_percent'],
 			'duration'	  			=> $kit_info['coupon_duration'] ?? 24,
-			'coupon'	  			=> $coupon_info['code'] ?? '',
+			'coupon'	  			=> $coupon_info['code'],
 			'date'	  				=> date('M j, Y'),
-			'duration_time'	  		=> $coupon_info['date_end'] ?? '',
+			'duration_time'	  		=> $coupon_info['date_end'],
 			'event_id'	  			=> $event_id,
 			'book_id'	  			=> $book_id,
 			'user_id'	  			=> $user_info['id'],
 		];
+
 		log_kb(['eventPublishBookCron::log' => [
 			$kit_info,
 			$book_id,
@@ -573,11 +737,6 @@ trait BookAlert {
 			$data,
 		]]);
 
-		$subject 	= format_message_with_data($kit_info['email']['subject'], $data);
-		$message 	= format_message_with_data($kit_info['email']['message'], $data);
-
-		$email  	= $user_info['email'];
-		$mobile  	= $user_info['mobile'];
 		$attachments= [];
 
 		if (!empty($kit_info['email']['attachment'])) {
@@ -589,118 +748,14 @@ trait BookAlert {
 			$attachments	= self::_getCommunicationKitPDF($data, $kit_info['email']['attachment'], $brochure_info);
 		}
 
-		self::email(
-			$email,
-			$subject,
-			$message,
-			[],
-			ENVIRONMENT === 'production'
-				? ['communication@bribooks.com']
-				: [],
-			$attachments,
-		);
-
-		if (!empty($kit_info['whatsapp']['template'])) {
-			$type 			= ucwords($kit_info['whatsapp']['type'] ?? 'text');
-			$whatsapp_data 	= [
-				'template'		=> $kit_info['whatsapp']['template'],
-				'parameters'	=> self::_formatMarketingWhatsappMessage($kit_info['whatsapp']['message'], $data),
-			];
-
-			if ($kit_info['whatsapp']['gateway'] == 'onextel') {
-				$whatsapp_data['template_id'] = $kit_info['whatsapp']['template'];
-
-				if (in_array($kit_info['whatsapp']['type'], ['cta'])) {
-					$whatsapp_data['buttons'][] = [
-						'type'    => 'URL',
-						'text'    => $book_info['slug'],
-						'payload' => $book_info['slug']
-					];
-				}
-
-				if (!empty($kit_info['whatsapp']['attachment']) &&
-					!empty($attachments[0]) &&
-					in_array($kit_info['whatsapp']['type'], ['document', 'image', 'video'])
-				) {
-					$onextel_attachment_type = [
-						'document' 	=> 'DOC',
-						'image'		=> 'IMAGE',
-						'video'		=> 'VIDEO'
-					];
-
-					$whatsapp_data['media'] = [
-						'type'  	=> $onextel_attachment_type[$kit_info['whatsapp']['type']],
-						'url'		=> base_url(str_replace('/var/www/html', '', $attachments[0])),
-						'fileName'	=> basename($attachments[0]),
-					];
-				}
-
-				self::sendOnextelWhatsappMessage(
-					$mobile,
-					$whatsapp_data
-				);
-
-			} else {
-				if (in_array($kit_info['whatsapp']['type'], ['cta'])) {
-					$whatsapp_data['url_parameters'] = $book_info['slug'];
-					$type = 'Text';
-				}
-
-				if (!empty($kit_info['whatsapp']['attachment']) &&
-					!empty($attachments[0]) &&
-					in_array($kit_info['whatsapp']['type'], ['document', 'image', 'video'])
-				) {
-					$whatsapp_data['document'] = [
-						'name'	=> basename($attachments[0]),
-						'link'	=> base_url(str_replace('/var/www/html', '', $attachments[0])),
-					];
-				}
-
-				if (empty($type)) {
-					$type = 'Text';
-				}
-
-				self::{'_sendWhatsapp' . $type}(
-					$mobile,
-					$whatsapp_data
-				);
-			}
-		}
-
-		if(!empty($kit_info['app_notification']['heading']) && !empty($kit_info['app_notification']['message'])) {
-			CI_Events::trigger('create_app_notification', [
-				'user_id'				=> $user_info['id'],
-				'data'					=> [
-					'title'					=> format_message_with_data($kit_info['app_notification']['heading'], $data),
-					'message'				=> format_message_with_data($kit_info['app_notification']['message'], $data),
-					'url'					=> $book_url,
-				],
-			]);
-		}
-
-		if(!empty($kit_info['web_notification_id'])) {
-			$this->load->model('common/Notification_model', 'notification_model');
-
-			$notification_template_info 	= $this->notification_model->getById($kit_info['web_notification_id']);
-			
-			if(empty($notification_template_info))  return;
-			
-			CI_Events::trigger('create_web_notification', [
-				'user_id'				=> $user_info['id'],
-				'notification_id'		=> $kit_info['web_notification_id'],
-				'type'					=> 'user',
-				'data'					=> [
-					'title'					=> format_message_with_data($notification_template_info['subject'], $data),
-					'message'				=> format_message_with_data($notification_template_info['message'], $data),
-					'attachment_type'		=> $notification_template_info['attachment_type'] ?? '',
-					'attachment_url'		=> !empty($notification_template_info['attachment_file']) 
-						? ($CI->config->item('cloudfront_url') . $CI->config->item('s3_user_gallery') . $notification_template_info['attachment_file']) 
-						: '',
-					'url'					=> $book_url,
-
-				],
-			]);
-		}
+		self::_eventMessageAlert($kit_info, $data + [
+			'email'					=> $user_info['email'],
+			'mobile'				=> $user_info['mobile'],
+			'whatsapp_cta_text'		=> $book_info['slug'],
+			'whatsapp_cta_payload'	=> $book_info['slug'],
+			'email_attachments'		=> $attachments,
+			'whatsapp_attachments'	=> $attachments,
+		]);
 	}
 
 	private function _resetBookCaches($book_info = []) {

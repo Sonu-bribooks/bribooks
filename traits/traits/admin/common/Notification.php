@@ -3,7 +3,6 @@
 trait Notification {
 	public function getNotification($type = 'order') {
 		$this->load->model('common/Notification_model', 'notification_model');
-		// Get All Order Events
 		$json = $this->notification_model->getEventByUserId($this->session->userdata('user_id'), $type);
 
 		if ($json) {
@@ -54,7 +53,7 @@ trait Notification {
 			redirect(base_url('admin/notification'), 'refresh');
 		} elseif ($param1 == 'delete') {
 			$this->notification_model->delete($param2);
-			
+
 			redirect(base_url('admin/notification'), 'refresh');
 		}
 
@@ -173,6 +172,11 @@ trait Notification {
 
 	public function ajax_search_notification() {
 		$json = [];
+
+		$json[] = [
+            'id'                => 0,
+            'text'              => _l('select'),
+        ];
 
 		$filter_data = [
 			'start'				=> 0,

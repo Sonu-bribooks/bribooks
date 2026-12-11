@@ -50,9 +50,10 @@ trait CertificateMessageTemplate {
 	}
 
 	public function ajax_certificate_message_template_form($event_id = 0, $id = 0) {
-		$info 					= !empty($id) ? $this->certificate_message_template_model->get($id) : [];
-		$certificate_type_info 	= !empty($info['certificate_type_id']) ? $this->certificate_type_model->get($info['certificate_type_id']) : [];
-		$notification_template_info	= $this->notification_model->getById($info['web_notification_id'] ?? 0) ?? [];
+		$info 						= !empty($id) ? $this->certificate_message_template_model->get($id) : [];
+		$certificate_type_info 		= !empty($info['certificate_type_id']) ? $this->certificate_type_model->get($info['certificate_type_id']) : [];
+		$notification_template_info	= !empty($info['web_notification_id']) ? $this->notification_model->getById($info['web_notification_id']) : [];
+
 		$certificate_types = array_map(function($item) {
 			return [
 				'label' => $item['name'],
@@ -167,6 +168,31 @@ trait CertificateMessageTemplate {
 
 		$data['fields'][] = [
 			'type'		=> 'text',
+			'key'		=> 'sms_template_id',
+			'label'		=> _l('sms_template_id'),
+			'required'	=> false,
+			'value'		=> $info['sms_template_id'] ?? '',
+		];
+
+		$data['fields'][] = [
+			'type'		=> 'textarea',
+			'key'		=> 'sms_message',
+			'label'		=> _l('sms_message'),
+			'required'	=> false,
+			'value'		=> $info['sms_message'] ?? '',
+		];
+
+		$data['fields'][] = [
+			'type'		=> 'select',
+			'key'		=> 'sms_gateway',
+			'label'		=> _l('sms_gateway'),
+			'required'	=> false,
+			'value'		=> $info['sms_gateway'] ?? '',
+			'options'	=> array_map(fn($item) => ['label' => $item['name'], 'value' => $item['code']], SMS_GATEWAYS),
+		];
+
+		$data['fields'][] = [
+			'type'		=> 'text',
 			'key'		=> 'min_sold',
 			'label'		=> _l('min_sold_quantity'),
 			'required'	=> true,
@@ -248,7 +274,7 @@ trait CertificateMessageTemplate {
 			'key'		=> 'app_notification_heading',
 			'label'		=> _l('app_notification_heading'),
 			'required'	=> false,
-			'value'		=> $info['app_notification_template'] ?? '',
+			'value'		=> $info['app_notification_heading'] ?? '',
 		];
 
 		$data['fields'][] = [
@@ -331,7 +357,7 @@ trait CertificateMessageTemplate {
 
 				$data['body'] 		= _allowSpecificHtmlTags($data['body']);
 
-				$certificate_type_info 	= !empty($data['certificate_type_id']) ? $this->certificate_type_model->get($data['certificate_type_id']) : 0;
+				$certificate_type_info 	= $this->certificate_type_model->get($data['certificate_type_id']);
 				$event_info 			= $this->event_model->get($event_id);
 
 				$data['event_id'] 		= (int)$event_id;
@@ -347,10 +373,10 @@ trait CertificateMessageTemplate {
 
 			if (empty($this->json['errors'])) {
 				$data = $this->input->post(NULL, FALSE);
-				
+
 				$data['body'] 		= _allowSpecificHtmlTags($data['body']);
-				
-				$certificate_type_info 	= !empty($data['certificate_type_id']) ? $this->certificate_type_model->get($data['certificate_type_id']) : 0;
+
+				$certificate_type_info 	= $this->certificate_type_model->get($data['certificate_type_id']);
 				$event_info 			= $this->event_model->get($event_id);
 
 				$data['event_id'] 		= (int)$event_id;

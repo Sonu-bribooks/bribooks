@@ -174,13 +174,11 @@ trait InvoiceAlert {
 			$products = $this->order_model->getProducts($id);
 
 			$has_printed_copies = array_filter($products, function($item) {
-				$option = json_decode($item['option'], true);
-				return (!in_array(mb_strtolower($option['name']), ['ebook', 'audio book']));
+				return (!in_array(mb_strtolower($item['option']), ['ebook', 'audio_book']));
 			});
 
 			$has_audiobook_copies = array_filter($products, function($item) {
-				$option = json_decode($item['option'], true);
-				return (in_array(mb_strtolower($option['name']), ['audio book']));
+				return (in_array(mb_strtolower($item['option']), ['audio_book']));
 			});
 
 			$has_ebook_copies = array_filter($products, function($item) {
@@ -213,18 +211,17 @@ trait InvoiceAlert {
 				'order_details' => $data['content'],
 			]);
 
-			if (!empty($has_audiobook_copies) && $email) {
+			if (!empty($has_audiobook_copies)) {
 				foreach ($has_audiobook_copies as $value) {
 					if (!empty($book_info = $this->book_model->get($value['product_id']))) {
-
 						log_kb(['order_confirmation_audiobook::book_info' => $book_info]);
+
 						CI_Events::trigger('order_confirmation_audiobook', [
 							'order_id'			=> $info['id'],
 							'order_details' 	=> $data['content'],
 							'book_name' 		=> $book_info['name'],
-							'audiobook_url' 	=> USER_URL . 'audiobookpreview/' . $book_info['slug'],
+							'audiobook_url' 	=> USER_URL . 'audiobookpreview/' . $book_info['slug'] . '/',
 						]);
-
 					}
 				}
 			}
@@ -238,7 +235,7 @@ trait InvoiceAlert {
 							'order_id' 		=> $info['id'],
 							'order_details' => $data['content'],
 							'book_name' 	=> $book_info['name'],
-							'ebook_url' 	=> USER_URL . 'ebookpreview/' . $book_info['slug'],
+							'ebook_url' 	=> USER_URL . 'bookpreview/' . $book_info['slug'] . '/',
 						]);
 					}
 				}
@@ -266,8 +263,7 @@ trait InvoiceAlert {
 		$products = $this->order_model->getProducts($order_info['id']);
 
 		$products = array_filter($products, function($item) {
-			$option = json_decode($item['option'], true);
-			return mb_strtolower($option['name']) != 'ebook';
+			return mb_strtolower($item['option']) != 'ebook';
 		});
 
 		if (empty($products)) return;
