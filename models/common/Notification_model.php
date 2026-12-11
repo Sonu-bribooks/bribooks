@@ -49,8 +49,11 @@ Class Notification_model extends CI_Model {
 		}
 
 		if (!empty($data['search'])) {
+			$search = trim($data['search']);
+
 			$this->db->group_start();
-			$this->db->like('notification.title', $data['search'], 'after');
+			$this->db->like('notification.subject', $search);
+			$this->db->or_like('notification.id', $search);
 			$this->db->group_end();
 		}
 

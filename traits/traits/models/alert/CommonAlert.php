@@ -379,6 +379,8 @@ trait CommonAlert {
 				$bcc = explode(',', $order_privy_alert);
 			};
 			$this->load->model('order/OrderProduct_model', 'order_product_model');
+			$this->load->model('ranking/RankingGeneral_model', 'ranking_general_model');
+			$this->load->model('event/EventChallengeGeneral_model', 'event_challenge_general_model');
 
 			$order_products = $this->order_product_model->get_all([
 				'order_id' =>  $order_id
@@ -392,15 +394,35 @@ trait CommonAlert {
 					'is_active_event'	=> 1
 				])['rows'][0] ?? [];
 
+				$league_name = 'General';
+				$book_sub_league_info = $this->ranking_general_model->get_all([
+					'book_id'			=> $book_info['id'],
+					'user_id'			=> (int)$order_info['user_id'],
+					'event_id'			=> (int)$book_event_info['event_id'],
+					'sort'				=> 'user_rank_general.date_modified',
+					'order'				=> 'DESC',
+					'start'				=> 0,
+					'limit'				=> 1,
+				])['rows'][0] ?? [];
+
+				if(!empty($book_sub_league_info) && !empty($book_sub_league_info['event_challenge_general_id']) ) {
+					$challenge_info = $this->event_challenge_general_model->get($book_sub_league_info['event_challenge_general_id']);
+					
+					if (!empty($challenge_info['name'])) {
+						$league_name = $challenge_info['name'];
+					}
+				}
+
 				$order_product[] = [
 					'book_name'			=> $book_info['name'],
 					'order_id'			=> $order_info['id'],
 					'book_quantity'		=> $product_info['quantity'],
-					'event_name'		=> $book_event_info['event_name'] ?? 'General'
+					'event_name'		=> $book_event_info['event_name'] ?? 'General',
+					'league_name'		=> $league_name
 				];
 			}
 
-			$subject = 'Urgent:Order Confirmation Required';
+			$subject =  _li('Urgent:Order Confirmation Required');
 
 			$message			= $this->load->view('common/mail/part/order_privy_alert', [
 				'order_code' 	=> $order_info['order_code'],

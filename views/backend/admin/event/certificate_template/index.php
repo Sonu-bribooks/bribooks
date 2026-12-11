@@ -47,54 +47,45 @@ function form_delete(id) {
 }
 </script>
 <script>
+function initModalSelect2(selector, isMultiple = false) {
+	const $modalBody = $('#form-modal .modal-body');
+	const $dropdownParent = $modalBody.length ? $modalBody : $('#form-modal .modal-content');
+
+	$(selector).each(function() {
+		const $el = $(this);
+		$el.select2({
+			dropdownParent: $dropdownParent,
+			width: '100%',
+			multiple: isMultiple,
+			ajax: {
+				url: $el.data('ajax-url'),
+				dataType: 'json',
+				delay: 250,
+				data: function (params) {
+					return {
+						search: params.term,
+					};
+				},
+				processResults: function (data) {
+					return {
+						results: data
+					};
+				},
+				cache: true
+			},
+			placeholder: '<?=_l('select')?>',
+			minimumInputLength: 2
+		});
+	});
+}
+
 function loadForm(href) {
 	$('#form-modal .modal-content').html('');
 	$('#form-modal .modal-content').load(href, function() {
 		$('#form-modal').modal('show');
 		setTimeout(() => {
-			$('.filter_select').select2({
-				dropdownParent: $('#form-modal'),
-				ajax: {
-					url: $(this).data('ajax-url'),
-					dataType: 'json',
-					delay: 250,
-					data: function (params) {
-						return {
-							search: params.term,
-						};
-					},
-					processResults: function (data) {
-						return {
-							results: data
-						};
-					},
-					cache: true
-				},
-				placeholder: '<?=_l('select')?>',
-				minimumInputLength: 2
-			});
-			$('.filter_multi_select').select2({
-				dropdownParent: $('#form-modal'),
-				multiple: true,
-				ajax: {
-					url: $(this).data('ajax-url'),
-					dataType: 'json',
-					delay: 250,
-					data: function (params) {
-						return {
-							search: params.term,
-						};
-					},
-					processResults: function (data) {
-						return {
-							results: data
-						};
-					},
-					cache: true
-				},
-				placeholder: '<?=_l('select')?>',
-				minimumInputLength: 2
-			});
+			initModalSelect2('#form-modal .filter_select', false);
+			initModalSelect2('#form-modal .filter_multi_select', true);
 		}, 0);
 	});
 }

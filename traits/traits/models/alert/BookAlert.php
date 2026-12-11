@@ -557,9 +557,9 @@ trait BookAlert {
 			'url'	  				=> $book_url,
 			'coupon_percent'	  	=> $kit_info['coupon_percent'],
 			'duration'	  			=> $kit_info['coupon_duration'] ?? 24,
-			'coupon'	  			=> $coupon_info['code'],
+			'coupon'	  			=> $coupon_info['code'] ?? '',
 			'date'	  				=> date('M j, Y'),
-			'duration_time'	  		=> $coupon_info['date_end'],
+			'duration_time'	  		=> $coupon_info['date_end'] ?? '',
 			'event_id'	  			=> $event_id,
 			'book_id'	  			=> $book_id,
 			'user_id'	  			=> $user_info['id'],
@@ -665,6 +665,41 @@ trait BookAlert {
 					$whatsapp_data
 				);
 			}
+		}
+
+		if(!empty($kit_info['app_notification']['heading']) && !empty($kit_info['app_notification']['message'])) {
+			CI_Events::trigger('create_app_notification', [
+				'user_id'				=> $user_info['id'],
+				'data'					=> [
+					'title'					=> format_message_with_data($kit_info['app_notification']['heading'], $data),
+					'message'				=> format_message_with_data($kit_info['app_notification']['message'], $data),
+					'url'					=> $book_url,
+				],
+			]);
+		}
+
+		if(!empty($kit_info['web_notification_id'])) {
+			$this->load->model('common/Notification_model', 'notification_model');
+
+			$notification_template_info 	= $this->notification_model->getById($kit_info['web_notification_id']);
+			
+			if(empty($notification_template_info))  return;
+			
+			CI_Events::trigger('create_web_notification', [
+				'user_id'				=> $user_info['id'],
+				'notification_id'		=> $kit_info['web_notification_id'],
+				'type'					=> 'user',
+				'data'					=> [
+					'title'					=> format_message_with_data($notification_template_info['subject'], $data),
+					'message'				=> format_message_with_data($notification_template_info['message'], $data),
+					'attachment_type'		=> $notification_template_info['attachment_type'] ?? '',
+					'attachment_url'		=> !empty($notification_template_info['attachment_file']) 
+						? ($CI->config->item('cloudfront_url') . $CI->config->item('s3_user_gallery') . $notification_template_info['attachment_file']) 
+						: '',
+					'url'					=> $book_url,
+
+				],
+			]);
 		}
 	}
 

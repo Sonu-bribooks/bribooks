@@ -109,7 +109,7 @@
 					name="<?= $field['key'] ?>"
 					id="<?= $id ?>"
 					<?= $field['required'] ? ' required' : '' ?>
-					data-ajax-url=<?= $field['ajax_url'] ?>
+					data-ajax-url="<?= $field['ajax_url'] ?>"
 					<?= !empty($field['target']) ? sprintf('data-target="%s"', $field['target']) : '' ?>
 				>
 					<?php if (!empty($field['value'])) { ?>
@@ -129,7 +129,7 @@
 					id="<?= $id ?>"
 					multiple
 					<?= $field['required'] ? ' required' : '' ?>
-					data-ajax-url=<?= $field['ajax_url'] ?>
+					data-ajax-url="<?= $field['ajax_url'] ?>"
 					<?= !empty($field['target']) ? sprintf('data-target="%s"', $field['target']) : '' ?>
 				>
 					<?php if (!empty($field['value']) && is_array($field['value'])) {
@@ -214,26 +214,44 @@ function initDatetime(inputTarget) {
 	});
 }
 
-function fixSelect2(target) {
-	$(target).select2({
-		ajax: {
-			url: $(this).data('ajax-url'),
-			dataType: 'json',
-			delay: 250,
-			data: function (params) {
-				return {
-					search: params.term,
-				};
+function fixSelect2(target, isMultiple = false) {
+	$(target).each(function() {
+		const $el = $(this);
+		const $modalBody = $el.closest('.modal-body');
+		const $modalContent = $el.closest('.modal-content');
+		const $modal = $el.closest('.modal');
+		const $dropdownParent = $modalBody.length
+			? $modalBody
+			: ($modalContent.length ? $modalContent : $modal);
+
+		const options = {
+			width: '100%',
+			multiple: isMultiple || $el.prop('multiple') || $el.hasClass('filter_multi_select'),
+			ajax: {
+				url: $el.data('ajax-url'),
+				dataType: 'json',
+				delay: 250,
+				data: function (params) {
+					return {
+						search: params.term,
+					};
+				},
+				processResults: function (data) {
+					return {
+						results: data
+					};
+				},
+				cache: true
 			},
-			processResults: function (data) {
-				return {
-					results: data
-				};
-			},
-			cache: true
-		},
-		placeholder: '<?=_l('select')?>',
-		minimumInputLength: 2
+			placeholder: '<?=_l('select')?>',
+			minimumInputLength: 2
+		};
+
+		if ($dropdownParent.length) {
+			options.dropdownParent = $dropdownParent;
+		}
+
+		$el.select2(options);
 	});
 }
 
@@ -310,47 +328,8 @@ $(function() {
 		}
 	});
 
-	$('.filter_select').select2({
-		ajax: {
-			url: $(this).data('ajax-url'),
-			dataType: 'json',
-			delay: 250,
-			data: function (params) {
-				return {
-					search: params.term,
-				};
-			},
-			processResults: function (data) {
-				return {
-					results: data
-				};
-			},
-			cache: true
-		},
-		placeholder: '<?=_l('select')?>',
-		minimumInputLength: 2
-	});
-	$('.filter_multi_select').select2({
-		multiple: true,
-		ajax: {
-			url: $(this).data('ajax-url'),
-			dataType: 'json',
-			delay: 250,
-			data: function (params) {
-				return {
-					search: params.term,
-				};
-			},
-			processResults: function (data) {
-				return {
-					results: data
-				};
-			},
-			cache: true
-		},
-		placeholder: '<?=_l('select')?>',
-		minimumInputLength: 2
-	});
+	fixSelect2('.filter_select', false);
+	fixSelect2('.filter_multi_select', true);
 	$('select[data-target]').on('change', function() {
 		$el = $(this);
 		const target = $el.data('target');

@@ -408,6 +408,11 @@
 					</div>
 
 					<div class="form-group">
+						<label for="annoncement_cta"><?php echo _l('annoncement_cta'); ?></label>
+						<input class="form-control" id="annoncement_cta" name="annoncement_cta" value="<?php echo $details['annoncement_cta'] ?? ''; ?>" />
+					</div>
+					
+					<div class="form-group">
 						<label for="url"><?php echo _l('url'); ?></label>
 						<input class="form-control" id="url" name="url" value="<?php echo $details['url'] ?? ''; ?>" />
 					</div>

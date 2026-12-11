@@ -14,6 +14,21 @@ trait Test
 {
 	use CommonWhatsapp, DonationAlert;
 
+	public function run_cron($cron_id = 0) {
+		$this->load->model('common/Cron_model', 'cron_model');
+		$cron = $this->cron_model->get($cron_id);
+
+		$explode = explode('->', $cron['action']);
+
+		if (!empty($explode[0]) && !empty($explode[1])) {
+			$data = json_decode($cron['data'], 1);
+
+			$data = is_array($data) ? $data : [$data];
+
+			$this->{$explode[0]}->{$explode[1]}(...$data);
+		}
+	}
+	
 	public function buid_vote_rank() {
 		return;
 		$this->load->library('Vote_lib');

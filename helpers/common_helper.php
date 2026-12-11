@@ -1442,5 +1442,30 @@ if (!function_exists('process_short_urls')) {
 
 }
 
+if (!function_exists('html_to_plain_text')) {
+	function html_to_plain_text($html) {
+		if (empty($html)) {
+			return '';
+		}
+
+		$html = preg_replace('/<\s*br\s*\/?>/i', "\n", $html);
+		$html = preg_replace('/<\/(p|div|li|h[1-6]|tr)>/i', "\n", $html);
+
+		$text = strip_tags($html);
+
+		$text = html_entity_decode(
+			$text,
+			ENT_QUOTES | ENT_HTML5,
+			'UTF-8'
+		);
+
+		$text = preg_replace('/[ \t]+/', ' ', $text);
+		$text = preg_replace('/\n[ \t]+/', "\n", $text);
+		$text = preg_replace('/\n{3,}/', "\n\n", $text);
+
+		return trim($text);
+	}
+}
+
 
 

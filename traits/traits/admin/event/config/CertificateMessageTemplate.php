@@ -52,6 +52,7 @@ trait CertificateMessageTemplate {
 	public function ajax_certificate_message_template_form($event_id = 0, $id = 0) {
 		$info 					= !empty($id) ? $this->certificate_message_template_model->get($id) : [];
 		$certificate_type_info 	= !empty($info['certificate_type_id']) ? $this->certificate_type_model->get($info['certificate_type_id']) : [];
+		$notification_template_info	= $this->notification_model->getById($info['web_notification_id'] ?? 0) ?? [];
 		$certificate_types = array_map(function($item) {
 			return [
 				'label' => $item['name'],
@@ -240,6 +241,34 @@ trait CertificateMessageTemplate {
 			'label'		=> _l('sort_order'),
 			'required'	=> true,
 			'value'		=> $info['sort_order'] ?? 1,
+		];
+
+		$data['fields'][] = [
+			'type'		=> 'text',
+			'key'		=> 'app_notification_heading',
+			'label'		=> _l('app_notification_heading'),
+			'required'	=> false,
+			'value'		=> $info['app_notification_template'] ?? '',
+		];
+
+		$data['fields'][] = [
+			'type'		=> 'textarea',
+			'key'		=> 'app_notification_message',
+			'label'		=> _l('app_notification_message'),
+			'required'	=> false,
+			'value'		=> $info['app_notification_message'] ?? '',
+		];
+
+		$data['fields'][] = [
+			'type'		=> 'select2',
+			'key'		=> 'web_notification_id',
+			'label'		=> _l('select_web_notification'),
+			'required'	=> false,
+			'value'		=> [
+				'value' => $info['web_notification_id'] ?? '',
+				'label' => $notification_template_info['subject'] ?? '',
+			],
+			'ajax_url'	=> base_url('admin/ajax_search_notification'),
 		];
 
 		$data['page_title'] = _l('certificate_message_template');

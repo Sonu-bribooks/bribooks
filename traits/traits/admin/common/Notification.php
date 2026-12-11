@@ -170,4 +170,25 @@ trait Notification {
 
 		output_json($json);
 	}
+
+	public function ajax_search_notification() {
+		$json = [];
+
+		$filter_data = [
+			'start'				=> 0,
+			'limit'				=> 10,
+			'search'			=> $this->input->get('search'),
+		];
+
+		$results = $this->notification_model->get_all($filter_data)['rows'] ?? [];
+
+		foreach ($results as $key => $result) {
+			$json[] = [
+				'id'				=> $result['id'],
+				'text'				=> $result['subject'] ?? '',
+			];
+		}
+
+		output_json($json);
+	}
 }

@@ -47,6 +47,10 @@ CI_Events::on('school_book_order_created', 'MessageTemplateListener_lib::schoolB
 // Subscription
 CI_Events::on('subscription_payment_created', 'EventListener_lib::subscriptionPaymentCreated');
 
+//Notification triggers
+CI_Events::on('create_web_notification', 'EventListener_lib::createWebNotification');
+CI_Events::on('create_app_notification', 'EventListener_lib::createAppNotification');
+
 CI_Events::on('access_log', 'EventListener_lib::accessLog');
 CI_Events::on('system_access_log', 'EventListener_lib::systemAccessLog');
 

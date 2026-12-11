@@ -1146,4 +1146,137 @@ final class EventListener_lib {
 			'data'				=> $data,
 		]);
 	}
+
+	public static function createWebNotification(...$params) {
+		list($data) = $params;
+
+		log_kb([
+			'Event::createWebNotification' => [$params, $data]
+		]);
+
+		if (empty($data['user_id'])) return;
+
+		$CI =& get_instance();
+
+		$CI->load->model('user/User_model', 'user_model');
+		$CI->load->model('common/WebNotification_model', 'web_notification_model');
+		$CI->load->model('common/WebPushSubscriber_model', 'web_push_subscriber_model');
+
+		$user_info = $CI->user_model->get($data['user_id']);
+
+		if (empty($user_info)) return;
+
+		log_kb([
+			'Event::createWebNotification::data' => $data
+		]);
+
+		if ($web_token_info = $CI->web_push_subscriber_model->getByUser($user_info['id'])) {
+			
+			$payload = [
+				'title'	=> $data['data']['title'] ?? 'Notification',
+				'body'	=> $data['data']['message'] ?? 'You have a new notification.',
+				'url'	=> $data['data']['url'] ?? '',
+			];
+
+			if ($data['data']['attachment_type']) {
+				$attachment_types = [
+					'IMAGE' => 'image',
+				];
+
+				$payload[$attachment_types[$data['data']['attachment_type']]] = $data['data']['attachment_file'];
+			}
+
+			$user_web_notification_id = $CI->web_notification_model->add([
+				'user_id'			=> $user_info['id'],
+				'notification_id'	=> $data['notification_id'],
+				'type'				=> $data['type'],
+				'unique_code'		=> uniqid(),
+				'title'				=> $data['data']['title'] ?? 'Notification',
+				'message'			=> $data['data']['message'] ?? 'You have a new notification.',
+				'attachment_type'	=> $data['data']['attachment_type'] ?? '',
+				'attachment_file'	=> $data['data']['attachment_file'],
+				'status'			=> 0
+			]);
+
+			$payload['data'] = [
+				'id'				=> $user_info['id'] ?? 0,
+				'title'				=> $data['data']['title'] ?? 'Notification',
+				'body'				=> $data['data']['message'] ?? 'You have a new notification.',
+				'message'			=> $data['data']['message'] ?? 'You have a new notification.',
+				'url'				=> $data['data']['url'] ?? '',
+				'attachment_type'	=> $data['data']['attachment_type'] ?? '',
+				'attachment_file'	=> $data['data']['attachment_file'],
+				'date_added'		=> date('Y-m-d H:i:s'),
+			];
+
+			$result = send_webpush_notification(trim($web_token_info['token']), $payload);
+
+			log_kb(['push_notifications::Webpush Notification ' => [
+				'user_id'		=> $web_token_info['user_id'],
+				'token'			=> $web_token_info['token'],
+			]]);
+
+			log_kb(['SendWebPush::webpush' => $result]);
+		}
+	}
+
+	public static function createAppNotification(...$params) {
+		list($data) = $params;
+
+		log_kb([
+			'Event::createAppNotification' => [$params, $data]
+		]);
+
+		if (empty($data['user_id'])) return;
+
+		$CI =& get_instance();
+
+		$CI->load->model('user/User_model', 'user_model');
+		$CI->load->model('user/UserDeviceToken_model', 'user_device_token_model');
+		$CI->load->model('user/UserAppNotification_model', 'user_app_notification_model');
+
+		$user_info = $CI->user_model->get($data['user_id']);
+
+		if (empty($user_info)) return;
+
+		if ($token_info = $CI->user_device_token_model->getByUser($user_info['id'])) {
+
+			$payload = [
+				'title'	=> $data['data']['title'] ?? 'Notification',
+				'body'	=> $data['data']['message'] ?? 'You have a new notification.',
+				'url'	=> $data['data']['url'] ?? '',
+			];
+
+			$user_app_notification_id = $CI->user_app_notification_model->add([
+				'user_id'			=> $user_info['id'],
+				'title'				=> $data['data']['title'] ?? 'Notification',
+				'url'				=> $data['data']['url'] ?? '',
+				'body'				=> $data['data']['title'] ?? 'You have a new notification.',
+				'message'			=> $data['data']['message'] ?? 'You have a new notification.',
+				'attachment_type'	=> 0,
+				'attachment_file'	=> '',
+			]);
+
+			$notification_info = $CI->user_app_notification_model->get($user_app_notification_id);
+
+
+			$payload['data'] = [
+				'id'				=> $notification_info['id'],
+				'title'				=> $notification_info['title'],
+				'body'				=> $notification_info['body'],
+				'message'			=> $notification_info['message'],
+				'url'				=> $notification_info['url'],
+				'date_added'		=> $notification_info['date_added'],
+			];
+
+			$result = send_android_notification($token_info['device_token'], $payload);
+
+			log_kb(['app_notifications:: ' => [
+				'user_id'		=> $user_info['id'],
+				'token'			=> $token_info['device_token'],
+			]]);
+
+			log_kb(['SendPush::AppNotification' => $result]);
+		}
+	}
 }

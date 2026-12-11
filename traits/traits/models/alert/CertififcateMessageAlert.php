@@ -127,6 +127,40 @@ trait CertififcateMessageAlert {
 				);
 			}
 		}
+
+		if(!empty($template_info['app_notification_heading']) && !empty($template_info['app_notification_message'])) {
+			CI_Events::trigger('create_app_notification', [
+				'user_id'				=> $author_info['id'],
+				'data'					=> [
+					'title'					=> self::formatCertificateMessage(trim($template_info['app_notification_heading']), $variables),
+					'message'				=> self::formatCertificateMessage(trim($template_info['app_notification_message']), $variables),
+					'url'					=> USER_URL . 'account/mycertificates',
+				],
+			]);
+		}
+
+		if(!empty($template_info['web_notification_id'])) {
+			$this->load->model('common/Notification_model', 'notification_model');
+
+			$notification_template_info 	= $this->notification_model->getById($template_info['web_notification_id']);
+			
+			if(empty($notification_template_info))  return;
+			
+			CI_Events::trigger('create_web_notification', [
+				'user_id'				=> $author_info['id'],
+				'notification_id'		=> $template_info['web_notification_id'],
+				'type'					=> 'user',
+				'data'					=> [
+					'title'					=> self::formatCertificateMessage(trim($notification_template_info['subject']), $variables),
+					'message'				=> self::formatCertificateMessage(trim($notification_template_info['message']), $variables),
+					'attachment_type'		=> $notification_template_info['attachment_type'] ?? '',
+					'attachment_url'		=> !empty($notification_template_info['attachment_file']) 
+						? ($CI->config->item('cloudfront_url') . $CI->config->item('s3_user_gallery') . $notification_template_info['attachment_file']) 
+						: '',
+					'url'					=> USER_URL . 'account/mycertificates',
+				],
+			]);
+		}
 	}
 
 	public function genericCertificateFomoCron($template_id = 0, $data = []) {
@@ -234,6 +268,40 @@ trait CertififcateMessageAlert {
 						]
 					);
 				}
+			}
+
+			if(!empty($template_info['app_notification_heading']) && !empty($template_info['app_notification_message'])) {
+				CI_Events::trigger('create_app_notification', [
+					'user_id'				=> $author_info['id'],
+					'data'					=> [
+						'title'					=> self::formatCertificateMessage(trim($template_info['app_notification_heading']), $variables),
+						'message'				=> self::formatCertificateMessage(trim($template_info['app_notification_message']), $variables),
+						'url'					=> USER_URL . 'account/mycertificates',
+					],
+				]);
+			}
+
+			if(!empty($template_info['web_notification_id'])) {
+				$this->load->model('common/Notification_model', 'notification_model');
+
+				$notification_template_info 	= $this->notification_model->getById($template_info['web_notification_id']);
+				
+				if(empty($notification_template_info))  return;
+				
+				CI_Events::trigger('create_web_notification', [
+					'user_id'				=> $author_info['id'],
+					'notification_id'		=> $template_info['web_notification_id'],
+					'type'					=> 'user',
+					'data'					=> [
+						'title'					=> self::formatCertificateMessage(trim($notification_template_info['subject']), $variables),
+						'message'				=> self::formatCertificateMessage(trim($notification_template_info['message']), $variables),
+						'attachment_type'		=> $notification_template_info['attachment_type'] ?? '',
+						'attachment_url'		=> !empty($notification_template_info['attachment_file']) 
+							? ($CI->config->item('cloudfront_url') . $CI->config->item('s3_user_gallery') . $notification_template_info['attachment_file']) 
+							: '',
+						'url'					=> USER_URL . 'account/mycertificates',
+					],
+				]);
 			}
 		}
 	}
