@@ -1283,4 +1283,117 @@ trait Users {
 
 		output_json($json);
 	}
+
+	public function user_tags($param1 = "", $param2 = "") {
+		if ($this->session->userdata('admin_login') != true) {
+			redirect(base_url('login'), 'refresh');
+		}
+
+		$data['fields'] = [
+			'sn',
+			'id',
+			'name',
+			'priority',
+			'date_modified',
+			'actions',
+		];
+
+		if ($param1 == 'add') {
+			$this->user_tag_model->add($this->input->post());
+			redirect(base_url('admin/user_tags'), 'refresh');
+		} elseif ($param1 == 'edit') {
+			$this->user_tag_model->edit($param2, $this->input->post());
+			redirect(base_url('admin/user_tags'), 'refresh');
+		} elseif ($param1 == 'delete') {
+			$this->user_tag_model->delete($param2);
+			redirect(base_url('admin/user_tags'), 'refresh');
+		} 
+
+		$data['page_name'] 		= 'generic/index';
+		$data['page_title'] 	= _l('user_tags');
+
+		$data['action_add'] 	= base_url('admin/user_tags_form/add');
+		$data['action_ajax'] 	= base_url('admin/ajax_user_tags');
+
+		$data['actions'] 		= [
+			[
+				'key'	=> 'edit',
+				'url'	=> 'admin/user_tags_form/edit/',
+			],
+			[
+				'key'	=> 'delete',
+				'type' 	=> 'confirm',
+				'url'	=> 'admin/user_tags/delete/',
+			],
+		];
+
+		$this->load->view('backend/index', $data);
+	}
+
+	public function ajax_user_tags() {
+		$json['data'] = [];
+
+		$columns = $this->input->get('columns');
+
+		$filter_data = [
+			'start'				=> (int)$this->input->get('start'),
+			'limit'				=> (int)$this->input->get('length'),
+			'search'			=> $this->input->get('search[value]'),
+			'sort'				=> $columns[$this->input->get('order[0][column]')]['data'] ?? '',
+			'order'				=> mb_strtoupper($this->input->get('order[0][dir]')),
+		];
+
+		$results 					= $this->user_tag_model->get_all($filter_data);
+		$json['recordsTotal'] 		= $results['total'];
+		$json['recordsFiltered'] 	= $results['total'];
+
+		foreach ($results['rows'] ?? [] as $key => $result) {
+
+			$json['data'][] = [
+				'sn'				=> $filter_data['start'] + 1 + $key,
+				'id'				=> $result['id'],
+				'name'				=> $result['name'],
+				'priority'			=> $result['priority'],
+				'date_modified'		=> formatDate($result['date_modified']),
+				'actions'			=> ['id' => $result['id']],
+			];
+		}
+
+		output_json($json);
+	}
+
+	public function user_tags_form($param1 = "", $param2 = "") {
+		if ($this->session->userdata('admin_login') != true) {
+			redirect(base_url('login'), 'refresh');
+		}
+
+		if ($param1 == 'add') {
+			$data['page_title'] = _l('user_tags_add');
+			$data['action'] 	= base_url('admin/user_tags/add');
+		} elseif ($param1 == 'edit') {
+			$info 				= $this->user_tag_model->get($param2);
+			$data['page_title'] = _l('user_tags_edit');
+			$data['action'] 	= base_url('admin/user_tags/edit/' . (int)$param2);
+		}
+
+		$data['fields'][] = [
+			'type'		=> 'text',
+			'key'		=> 'name',
+			'label'		=> _l('name'),
+			'required'	=> true,
+			'value'		=> $info['name'] ?? '',
+		];
+
+		$data['fields'][] = [
+			'type'		=> 'text',
+			'key'		=> 'priority',
+			'label'		=> _l('priority'),
+			'required'	=> true,
+			'value'		=> $info['priority'] ?? '',
+		];
+
+		$data['page_name'] 			= 'generic/form';
+
+		$this->load->view('backend/index', $data);
+	}
 }

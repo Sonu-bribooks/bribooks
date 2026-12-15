@@ -92,8 +92,6 @@ trait EventSignupAlert {
 			'country_code'			=> $site_info['country_code'],
 			'email'					=> $user_info['email'],
 			'mobile'				=> $user_info['mobile'],
-			'whatsapp_cta_text'		=> '',
-			'whatsapp_cta_payload'	=> '',
 			'email_attachments'		=> $email_attachments,
 			'whatsapp_attachments'	=> $whatsapp_attachments,
 		]);
@@ -202,13 +200,20 @@ trait EventSignupAlert {
 			$user_communication_kit = $filter_communication_kit;
 		}
 
+		if (!empty($user_communication_kit['email']['attachment'])) {
+			$attachments	= self::_getCommunicationKitPDF($data, $user_communication_kit['email']['attachment'], $brochure_info);
+		}
+
+		if (!empty($user_communication_kit['whatsapp']['attachment'])) {
+			$whatsapp_attachments 	= self::_getCommunicationKitPDF($data, [$user_communication_kit['whatsapp']['attachment']], $brochure_info);
+		}
+
 		self::_eventMessageAlert($user_communication_kit, $data + [
 			'country_code'			=> $site_info['country_code'],
 			'email'					=> $user_info['email'],
 			'mobile'				=> $user_info['mobile'],
-			'whatsapp_cta_text'		=> '',
-			'whatsapp_cta_payload'	=> '',
-			'attachments'			=> [],
+			'email_attachments'		=> $attachments ?? [],
+			'whatsapp_attachments'  => $whatsapp_attachments ?? [],
 		]);
 	}
 

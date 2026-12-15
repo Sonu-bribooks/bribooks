@@ -57,13 +57,13 @@
 			<?php } ?>
 
 			<?php if ($field['type'] == 'image') { ?>
-				<div>
+				<div class="image-field" data-image-base="<?= $id ?>">
 					<a
 						href="<?= $this->image_model->resize(!empty($field['value']) ? ($this->config->item('s3_user_gallery') . ($field['image'] ?? '')) : 'no_image.png', 100, 100) ?>"
 						id="logo-thumb-<?= $id ?>"
 						data-toggle="image"
 						class="img-thumbnail"
-						data-target="#<?= $field['key'] ?>"
+						data-target="#<?= $id ?>"
 						style="display:inline-block;"
 					>
 						<img
@@ -74,7 +74,7 @@
 					</a>
 					<input
 						type="hidden"
-						class="form-control"
+						class="form-control image-input"
 						id="<?= $id ?>"
 						name="<?= $field['key'] ?>"
 						value="<?= $field['value'] ?>"
@@ -283,11 +283,34 @@ function loadGroupItem(target) {
 
 	itemClone.find('input, select, textarea').each(function() {
 		const el = $(this);
-		el.prop('value', '');
-		el.prop('checked', false);
-		el.prop('name', el.prop('name').replace(/\[\d\]/, `[${currentIndex}]`));
-		el.prop('id', el.prop('id').replace(/\d/, `${currentIndex}`));
+		if (el.is(':checkbox, :radio')) {
+			el.prop('checked', false);
+		} else {
+			el.val('').attr('value', '');
+		}
+		if (el.attr('name')) {
+			el.prop('name', el.prop('name').replace(/\[\d+\]/, `[${currentIndex}]`));
+		}
+		if (el.attr('id')) {
+			el.prop('id', el.prop('id').replace(/\d+/, `${currentIndex}`));
+		}
 		el.attr('data-select2-id') && el.removeAttr('data-select2-id');
+	});
+
+	itemClone.find('.image-field').each(function() {
+		const $field = $(this);
+		const $input = $field.find('.image-input');
+		const newId = $input.attr('id');
+		const $thumb = $field.find('a[data-toggle="image"]');
+		const $img = $field.find('img');
+		const placeholder = $img.data('placeholder');
+
+		$input.val('').attr('value', '');
+		$thumb
+			.attr('id', 'logo-thumb-' + newId)
+			.attr('data-target', '#' + newId)
+			.attr('href', placeholder);
+		$img.attr('src', placeholder);
 	});
 	itemClone.appendTo(groupContainer);
 	indexContainer.text(currentIndex + 1);

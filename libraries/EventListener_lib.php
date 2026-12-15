@@ -644,6 +644,8 @@ final class EventListener_lib {
 			'name'		=> sprintf('%s %s', $user_info['first_name'], $user_info['last_name']),
 			'order_code'		=> $order_info['order_code'],
 			'order_details' 	=> $data['order_details'],
+			'order_id'			=> $data['order_id'],
+			'order_invoice'		=> $data['order_invoice']
 		];
 
 		log_kb(['Event::orderConfirmationPaperback::data' => $formatted_data]);
@@ -655,6 +657,7 @@ final class EventListener_lib {
 			'email'		   		=> $user_info['email'],
 			'mobile'		  	=> $user_info['mobile'],
 			'data'				=> $formatted_data,
+			'attachment'		=> !empty($data['order_invoice']) ? $data['order_invoice'] : '',
 		]);
 	}
 
@@ -690,6 +693,8 @@ final class EventListener_lib {
 			'order_details' 	=> $data['order_details'],
 			'book_name' 		=> $data['book_name'] ?? '',
 			'audio_book_url' 	=> $data['audio_book_url'] ?? '',
+			'order_id'			=> $data['order_id'],
+			'order_invoice'		=> $data['order_invoice'],
 		];
 
 		log_kb(['Event::orderConfirmationAudiobook::data' => $formatted_data]);
@@ -701,6 +706,7 @@ final class EventListener_lib {
 			'email'		   		=> $user_info['email'],
 			'mobile'		  	=> $user_info['mobile'],
 			'data'				=> $formatted_data,
+			'attachment'		=> !empty($data['order_invoice']) ? $data['order_invoice'] : '',
 		]);
 	}
 	
@@ -736,6 +742,8 @@ final class EventListener_lib {
 			'order_details' 	=> $data['order_details'],
 			'book_name' 		=> $data['book_name'] ?? '',
 			'ebook_url' 		=> $data['ebook_url'] ?? '',
+			'order_id'			=> $data['order_id'],
+			'order_invoice'		=> $data['order_invoice'],
 		];
 
 		log_kb(['Event::orderConfirmationEbook::data' => $formatted_data]);
@@ -747,6 +755,7 @@ final class EventListener_lib {
 			'email'		   		=> $user_info['email'],
 			'mobile'		  	=> $user_info['mobile'],
 			'data'				=> $formatted_data,
+			'attachment'		=> !empty($data['order_invoice']) ? $data['order_invoice'] : '',
 		]);
 	}
 	

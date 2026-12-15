@@ -294,6 +294,13 @@ trait CommunicationKit {
 				'value'		=> $info[$type][$index]['whatsapp']['template'] ?? '',
 			],
 			[
+				'type'		=> 'text',
+				'key'		=> sprintf('%s[%d][whatsapp][cta]', $type, $index),
+				'label'		=> _l('whatsapp_cta'),
+				'required'	=> false,
+				'value'		=> $info[$type][$index]['whatsapp']['cta'] ?? '',
+			],
+			[
 				'type'		=> 'textarea',
 				'key'		=> sprintf('%s[%d][whatsapp][message]', $type, $index),
 				'label'		=> _l('whatsapp_template_message'),

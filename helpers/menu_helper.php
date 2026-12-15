@@ -1285,6 +1285,12 @@ if (!function_exists('get_navigation_menus')) {
 					'url'	=> 'admin/cache_stats',
 					'roles'	=> [1],
 				],
+				[
+					'key'	=> 'user_tags',
+					'name'	=> _l('user_tags'),
+					'url'	=> 'admin/user_tags',
+					'roles'	=> [1],
+				],
 			],
 		];
 

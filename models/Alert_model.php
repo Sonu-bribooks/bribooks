@@ -332,8 +332,8 @@ class Alert_model extends CI_Model {
 			'to'		=> $mobile,
 			'text'		=> $message,
 			'from'		=> '18334298227',
-			'api_key'	=> '9b1eccf1',
-			'api_secret'=> 'ar21e0sCHg4c3m7b',
+			'api_key'	=> '',
+			'api_secret'=> '',
 		];
 
 		$response = _curl('https://rest.nexmo.com/sms/json', $payload, 'POST', [], 'form-data');

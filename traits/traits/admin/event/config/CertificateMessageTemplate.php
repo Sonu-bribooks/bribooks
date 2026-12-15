@@ -168,6 +168,48 @@ trait CertificateMessageTemplate {
 
 		$data['fields'][] = [
 			'type'		=> 'text',
+			'key'		=> 'whatsapp_cta',
+			'label'		=> _l('whatsapp_cta'),
+			'required'	=> false,
+			'value'		=> $info['whatsapp_cta'] ?? '',
+		];
+
+		$data['fields'][] = [
+			'type'		=> 'select',
+			'key'		=> 'whatsapp_attachment_type',
+			'label'		=> _l('whatsapp_type'),
+			'required'	=> false,
+			'value'		=> $info['whatsapp_attachment_type'] ?? '',
+			'options'	=> [
+				[
+					'label'	=> _l('text'),
+					'value'	=> 'text',
+				],
+				[
+					'label'	=> _l('document'),
+					'value'	=> 'document',
+				],
+				[
+					'label'	=> _l('image'),
+					'value'	=> 'image',
+				],
+				[
+					'label'	=> _l('video'),
+					'value'	=> 'video',
+				],
+			],
+		];
+
+		$data['fields'][] =[
+			'type'		=> 'image',
+			'key'		=> 'whatsapp_attachment_file',
+			'label'		=> _l('whatsapp_attachment'),
+			'required'	=> false,
+			'value'		=> $info['whatsapp_attachment_file'] ?? '',
+		];
+
+		$data['fields'][] = [
+			'type'		=> 'text',
 			'key'		=> 'sms_template_id',
 			'label'		=> _l('sms_template_id'),
 			'required'	=> false,

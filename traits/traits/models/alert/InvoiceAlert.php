@@ -206,9 +206,18 @@ trait InvoiceAlert {
 				'address'			=> $address_info,
 			], true);
 
+			$dir = FCPATH . 'uploads/invoice_attachments/';
+			if (!is_dir($dir)) {
+				mkdir($dir, 0777, true);
+			}
+
+			$order_invoice_path = $dir . 'order_invoice_' . $info['id'] . '.pdf';
+			file_put_contents($order_invoice_path, self::_orderInvoice($info['id'], true));
+
 			$has_printed_copies && $email && CI_Events::trigger('order_confirmation_paperback', [
 				'order_id'		=> $info['id'],
 				'order_details' => $data['content'],
+				'order_invoice'	=> $order_invoice_path
 			]);
 
 			if (!empty($has_audiobook_copies)) {
@@ -221,6 +230,7 @@ trait InvoiceAlert {
 							'order_details' 	=> $data['content'],
 							'book_name' 		=> $book_info['name'],
 							'audiobook_url' 	=> USER_URL . 'audiobookpreview/' . $book_info['slug'] . '/',
+							'order_invoice'		=> $order_invoice_path
 						]);
 					}
 				}
@@ -236,6 +246,7 @@ trait InvoiceAlert {
 							'order_details' => $data['content'],
 							'book_name' 	=> $book_info['name'],
 							'ebook_url' 	=> USER_URL . 'bookpreview/' . $book_info['slug'] . '/',
+							'order_invoice'	=> $order_invoice_path
 						]);
 					}
 				}

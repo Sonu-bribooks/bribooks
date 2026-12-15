@@ -39,35 +39,71 @@ trait EventAlert {
 		}
 
 		if (!empty($template['whatsapp']['template'])) {
-			$type 				= ucwords($template['whatsapp']['type'] ?? 'text');
+			$type 				= strtolower($template['whatsapp']['type'] ?? 'text');
 			$whatsapp_payload 	= [
 				'template_id'	=> $template['whatsapp']['template'],
 				'template'		=> $template['whatsapp']['template'],
 				'parameters'	=> self::_formatMarketingWhatsappMessage($template['whatsapp']['message'], $data),
 			];
 
-			if (in_array($type, ['cta']) && !empty($data['whatsapp_cta_text']) && !empty($data['whatsapp_cta_payload'])) {
-				$whatsapp_payload['buttons'][] = [
-					'type'		=> 'URL',
-					'text'		=> $data['whatsapp_cta_text'],
-					'payload' 	=> $data['whatsapp_cta_payload'],
-				];
+			if (in_array($type, ['cta']) && !empty($template['whatsapp']['cta'])) {
+				$whatsapp_cta_var = self::_getCurlyVariables($template['whatsapp']['cta'], $data);
+
+				$whatsapp_payload['buttons'] = [];
+
+				foreach ($whatsapp_cta_var as $cta_variable) {
+					$whatsapp_payload['buttons'][] = [
+						'type'	 	=> 'URL',
+						'text'	 	=> $cta_variable,
+						'payload' 	=> $cta_variable
+					];
+				}
 			}
+
+			$attachment_type = [
+				'document' 	=> 'DOC',
+				'image'		=> 'IMAGE',
+				'video'		=> 'VIDEO'
+			];
 
 			if (!empty($template['whatsapp']['attachment']) &&
 				!empty($whatsapp_attachments[0]) &&
 				in_array($type, ['document', 'image', 'video'])
 			) {
-				$attachment_type = [
-					'document' 	=> 'DOC',
-					'image'		=> 'IMAGE',
-					'video'		=> 'VIDEO'
-				];
-
 				$whatsapp_payload['media'] = [
 					'type'  	=> $attachment_type[$type],
 					'url'		=> base_url(str_replace('/var/www/html', '', $whatsapp_attachments[0])),
 					'fileName'	=> basename($whatsapp_attachments[0]),
+				];
+			} elseif (!empty($template['whatsapp']['attachment_file']) &&
+					in_array($type, ['document', 'image', 'video'])
+			) {
+				$attachment_file = trim($template['whatsapp']['attachment_file']);
+
+				$path_parts = pathinfo(strpos($attachment_file , 'uploads') !== false
+					? $attachment_file
+					: 'uploads/gallery/' . $attachment_file
+				);
+
+				$attachment_extension = [
+					'document' 	=> 'pdf',
+					'image' 	=> 'png',
+					'video' 	=> 'mp4',
+				];
+
+				$extension  = strtolower($path_parts['extension'] ?? $attachment_extension[$type]);
+
+				$file_name = sprintf('%s_%s.%s', date('Y_m_d'), time(), $extension);
+
+				$whatsapp_payload['media'] = [
+					'type' 		=> $attachment_type[$type],
+					'url'		=> strpos($attachment_file, 'http') !== false
+						? $attachment_file
+						: str_replace('/var/www/html', '', base_url(strpos($attachment_file , 'uploads') !== false
+							? $attachment_file
+							: 'uploads/gallery/' . $attachment_file
+						)),
+					'fileName'	=> $file_name,
 				];
 			}
 
@@ -200,6 +236,8 @@ trait EventAlert {
 				'attachment_file'	=> !empty($notification_template_info['attachment_file'])
 						? ($this->config->item('cloudfront_url') . $this->config->item('s3_user_gallery') . $notification_template_info['attachment_file'])
 						: '',
+				'cta_button'		=> $notification_template_info['cta_button'] ?? '',
+				'url'				=> format_message_with_data($notification_template_info['url'] ?? '', $data),
 				'status'			=> 0
 			]);
 

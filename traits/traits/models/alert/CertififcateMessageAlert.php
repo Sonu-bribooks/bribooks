@@ -4,6 +4,12 @@ trait CertififcateMessageAlert {
 	public function genericCertificateCreatedCron($certificate_id = 0, $sold = 0, $medallion_order_code = null) {
 		if (empty($certificate_id)) return ;
 
+		log_kb(['CertififcateMessageAlert::certificate:' => [
+			$certificate_id,
+			$sold,
+			$medallion_order_code,
+		]]);
+
 		$this->load->model('medallion/Medallion_model', 'medallion_model');
 		$this->load->model('certificate/Certificate_model', 'certificate_model');
 		$this->load->model('certificate/CertificateTemplate_model', 'certificate_template_model');
@@ -107,6 +113,12 @@ trait CertififcateMessageAlert {
 			$attachment
 		);
 
+		log_kb(['CertififcateMessageAlert::certificate:' => [
+			$certificate_id,
+			$sold,
+			$template_info,
+		]]);
+
 		if (!empty($template_info['web_notification_id'])) {
 			$url = self::_createWebNotification($template_info['web_notification_id'], $variables);
 
@@ -117,13 +129,67 @@ trait CertififcateMessageAlert {
 
 		if (!empty($template_info['whatsapp_template_id'])) {
 			if ($template_info['whatsapp_gateway'] == 'onextel') {
-				self::sendOnextelWhatsappMessage(
-					$mobile,
-					[
-						'template_id'	=> $template_info['whatsapp_template_id'],
-						'parameters'	=> self::_formatMarketingWhatsappMessage($template_info['whatsapp_message'], $variables),
-					]
-				);
+				$type 				= strtolower($template_info['whatsapp_attachment_type'] ?? 'text');
+				$whatsapp_payload 	= [
+					'template_id'	=> $template_info['whatsapp_template_id'],
+					'parameters'	=> self::_formatMarketingWhatsappMessage($template_info['whatsapp_message'], $variables),
+				];
+
+				if (!empty($template_info['whatsapp_cta'])) {
+					$whatsapp_cta_var = format_message_with_data($template_info['whatsapp_cta'], $variables);
+
+					$whatsapp_payload['buttons'][] = [
+						'type'	 	=> 'URL',
+						'text'	 	=> $whatsapp_cta_var,
+						'payload' 	=> $whatsapp_cta_var
+					];
+				}
+
+				$attachment_type = [
+					'document' 	=> 'DOC',
+					'image'		=> 'IMAGE',
+					'video'		=> 'VIDEO'
+				];
+
+				if (!empty($template_info['whatsapp_attachment_type']) &&
+					!empty($template_info['whatsapp_attachment_file']) &&
+					in_array($type, ['document', 'image', 'video'])
+				) {
+					$attachment_file = trim($template_info['whatsapp_attachment_file']);
+					$normalized_path = ltrim($attachment_file, '/');
+					$s3_gallery_dir  = $this->config->item('s3_user_gallery');
+
+					if (preg_match('/^https?:\/\//i', $attachment_file)) {
+						$media_url = $attachment_file;
+					} elseif (strpos($normalized_path, 'uploads/') === 0) {
+						$media_url = str_replace('/var/www/html', '', base_url($normalized_path));
+					} else {
+						$media_url = $this->config->item('cloudfront_url') .
+							(strpos($normalized_path, $s3_gallery_dir) === 0 ? '' : $s3_gallery_dir) .
+							$normalized_path;
+					}
+
+					$path_parts = pathinfo(parse_url($media_url, PHP_URL_PATH) ?: $attachment_file);
+
+					$attachment_extension = [
+						'document' 	=> 'pdf',
+						'image' 	=> 'png',
+						'video' 	=> 'mp4',
+					];
+
+					$extension  = strtolower(!empty($path_parts['extension']) ? $path_parts['extension'] : $attachment_extension[$type]);
+
+					$file_name = sprintf('%s_%s.%s', date('Y_m_d'), time(), $extension);
+
+					$whatsapp_payload['media'] = [
+						'type' 		=> $attachment_type[$type],
+						'url'		=> $media_url,
+						'fileName'	=> $file_name,
+					];
+				}
+
+				self::sendOnextelWhatsappMessage($mobile, $whatsapp_payload);
+
 			} else {
 				!empty($mobile) && self::_sendWhatsappText(
 					$mobile,
@@ -269,13 +335,66 @@ trait CertififcateMessageAlert {
 
 			if (!empty($template_info['whatsapp_template_id'])) {
 				if ($template_info['whatsapp_gateway'] == 'onextel') {
-					self::sendOnextelWhatsappMessage(
-						$mobile,
-						[
-							'template_id'	=> $template_info['whatsapp_template_id'],
-							'parameters'	=> self::_formatMarketingWhatsappMessage($template_info['whatsapp_message'], $variables),
-						]
-					);
+					$type 				= strtolower($template_info['whatsapp_attachment_type'] ?? 'text');
+					$whatsapp_payload 	= [
+						'template_id'	=> $template_info['whatsapp_template_id'],
+						'parameters'	=> self::_formatMarketingWhatsappMessage($template_info['whatsapp_message'], $variables),
+					];
+
+					if (!empty($template_info['whatsapp_cta'])) {
+						$whatsapp_cta_var = format_message_with_data($template_info['whatsapp_cta'], $variables);
+
+						$whatsapp_payload['buttons'][] = [
+							'type'	 	=> 'URL',
+							'text'	 	=> $whatsapp_cta_var,
+							'payload' 	=> $whatsapp_cta_var
+						];
+					}
+
+					$attachment_type = [
+						'document' 	=> 'DOC',
+						'image'		=> 'IMAGE',
+						'video'		=> 'VIDEO'
+					];
+
+					if (!empty($template_info['whatsapp_attachment_type']) &&
+						!empty($template_info['whatsapp_attachment_file']) &&
+						in_array($type, ['document', 'image', 'video'])
+					) {
+						$attachment_file = trim($template_info['whatsapp_attachment_file']);
+						$normalized_path = ltrim($attachment_file, '/');
+						$s3_gallery_dir  = $this->config->item('s3_user_gallery');
+
+						if (preg_match('/^https?:\/\//i', $attachment_file)) {
+							$media_url = $attachment_file;
+						} elseif (strpos($normalized_path, 'uploads/') === 0) {
+							$media_url = str_replace('/var/www/html', '', base_url($normalized_path));
+						} else {
+							$media_url = $this->config->item('cloudfront_url') .
+								(strpos($normalized_path, $s3_gallery_dir) === 0 ? '' : $s3_gallery_dir) .
+								$normalized_path;
+						}
+
+						$path_parts = pathinfo(parse_url($media_url, PHP_URL_PATH) ?: $attachment_file);
+
+						$attachment_extension = [
+							'document' 	=> 'pdf',
+							'image' 	=> 'png',
+							'video' 	=> 'mp4',
+						];
+
+						$extension  = strtolower(!empty($path_parts['extension']) ? $path_parts['extension'] : $attachment_extension[$type]);
+
+						$file_name = sprintf('%s_%s.%s', date('Y_m_d'), time(), $extension);
+
+						$whatsapp_payload['media'] = [
+							'type' 		=> $attachment_type[$type],
+							'url'		=> $media_url,
+							'fileName'	=> $file_name,
+						];
+					}
+
+					self::sendOnextelWhatsappMessage($mobile, $whatsapp_payload);
 				} else {
 					!empty($mobile) && self::_sendWhatsappText(
 						$mobile,

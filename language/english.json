@@ -2005,5 +2005,12 @@
     "<": "<",
     ">=": ">=",
     "<=": "<=",
-    "announcement_add": "Announcement add"
+    "announcement_add": "Announcement add",
+    "cta_button": "Cta button",
+    "shippment_dashboard": "Shippment dashboard",
+    "user_tags": "User tags",
+    "user_tags_add": "User tags add",
+    "user_tag_added_successfully": "User tag added successfully",
+    "user_tags_edit": "User tags edit",
+    "user_tag_edited_successfully": "User tag edited successfully"
 }

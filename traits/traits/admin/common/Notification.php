@@ -137,6 +137,22 @@ trait Notification {
 			'value'		=> $info['attachment_file'] ?? '',
 		];
 
+		$data['fields'][] = [
+			'type'		=> 'text',
+			'key'		=> 'cta_button',
+			'label'		=> _l('cta_button'),
+			'required'	=> false,
+			'value'		=> $info['cta_button'] ?? '',
+		];
+
+		$data['fields'][] = [
+			'type'		=> 'text',
+			'key'		=> 'url',
+			'label'		=> _l('url'),
+			'required'	=> false,
+			'value'		=> $info['url'] ?? '',
+		];
+
 		$this->load->view('backend/index', $data);
 	}
 

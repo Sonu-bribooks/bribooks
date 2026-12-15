@@ -125,20 +125,25 @@ trait BookAlert {
 
 		$attachments = [];
 
-		if (!empty($kit_info['email']['attachment'])) {
-			$this->load->model('event/EventBrochure_model', 'event_brochure_model');
+		$this->load->model('event/EventBrochure_model', 'event_brochure_model');
 
-			$brochure_info 	= $this->event_brochure_model->get_all([
-				'event_id' => $event_id,
-			])['rows'][0] ?? [];
+		$brochure_info 	= $this->event_brochure_model->get_all([
+			'event_id' => $event_id,
+		])['rows'][0] ?? [];
+
+		if (!empty($kit_info['email']['attachment'])) {
 			$attachments	= self::_getCommunicationKitPDF($data, $kit_info['email']['attachment'], $brochure_info);
+		}
+
+		if (!empty($kit_info['whatsapp']['attachment'])) {
+			$whatsapp_attachments 	= self::_getCommunicationKitPDF($data, [$kit_info['whatsapp']['attachment']], $brochure_info);
 		}
 
 		self::_eventMessageAlert($kit_info, $data + [
 			'email'					=> $user_info['email'],
 			'mobile'				=> $user_info['mobile'],
 			'email_attachments'		=> $attachments,
-			'whatsapp_attachments'	=> $attachments,
+			'whatsapp_attachments'	=> $whatsapp_attachments ?? [],
 		]);
 	}
 
@@ -739,22 +744,25 @@ trait BookAlert {
 
 		$attachments= [];
 
-		if (!empty($kit_info['email']['attachment'])) {
-			$this->load->model('event/EventBrochure_model', 'event_brochure_model');
+		$this->load->model('event/EventBrochure_model', 'event_brochure_model');
 
-			$brochure_info 	= $this->event_brochure_model->get_all([
-				'event_id' => $event_id,
-			])['rows'][0] ?? [];
+		$brochure_info 	= $this->event_brochure_model->get_all([
+			'event_id' => $event_id,
+		])['rows'][0] ?? [];
+
+		if (!empty($kit_info['email']['attachment'])) {
 			$attachments	= self::_getCommunicationKitPDF($data, $kit_info['email']['attachment'], $brochure_info);
+		}
+
+		if (!empty($kit_info['whatsapp']['attachment'])) {
+			$whatsapp_attachments 	= self::_getCommunicationKitPDF($data, [$kit_info['whatsapp']['attachment']], $brochure_info);
 		}
 
 		self::_eventMessageAlert($kit_info, $data + [
 			'email'					=> $user_info['email'],
 			'mobile'				=> $user_info['mobile'],
-			'whatsapp_cta_text'		=> $book_info['slug'],
-			'whatsapp_cta_payload'	=> $book_info['slug'],
 			'email_attachments'		=> $attachments,
-			'whatsapp_attachments'	=> $attachments,
+			'whatsapp_attachments'	=> $whatsapp_attachments ?? [],
 		]);
 	}
 

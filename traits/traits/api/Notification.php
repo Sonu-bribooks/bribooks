@@ -166,6 +166,8 @@ trait Notification {
 						'message'			=> $web_noti_info['message'],
 						'attachment_type'	=> $web_noti_info['attachment_type'] ? strtolower($web_noti_info['attachment_type']) : '',
 						'attachment_file'	=> $web_noti_info['attachment_file'],
+						'url'				=> $web_noti_info['url'] ?? '',
+						'cta_button'		=> $web_noti_info['cta_button'] ?? '',
 						'status'			=> $web_noti_info['status'],
 						'date_added'		=> $web_noti_info['date_added'],
 					];
@@ -183,6 +185,8 @@ trait Notification {
 						'message'			=> $item['message'],
 						'attachment_type'	=> $item['attachment_type'] ? strtolower($item['attachment_type']) : '',
 						'attachment_file'	=> $item['attachment_file'],
+						'url'				=> $item['url'] ?? '',
+						'cta_button'		=> $item['cta_button'] ?? '',
 						'status'			=> $item['status'],
 						'date_added'		=> $item['date_added'],
 					];

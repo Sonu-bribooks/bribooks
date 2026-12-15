@@ -30,6 +30,7 @@ trait MessageTemplateAlert {
 				'type'			=> $code,
 				'includes'		=> $data['includes'] ?? [],
 				'data'			=> $data['data'],
+				'attachment'	=> $data['attachment'] ?? ''
 			]);
 		} else {
 			$code = sprintf('genericMessageTemplateCron_%s_%s', $code, $id);
@@ -51,6 +52,7 @@ trait MessageTemplateAlert {
 					'type'			=> $code,
 					'includes'		=> $data['includes'] ?? [],
 					'data'			=> $data['data'],
+					'attachment'	=> $data['attachment'] ?? ''
 				]],
 			]);
 		}
@@ -82,7 +84,23 @@ trait MessageTemplateAlert {
 			$bcc		= !empty($email_template_info['bcc']) ? explode(',', $email_template_info['bcc']) : [];
 			$subject 	= format_message_with_data($email_template_info['subject'], $data['data']);
 			$message 	= format_message_with_data($email_template_info['message'], $data['data']);
-			$attachment = self::_generateEmailAttachmentPDF($email_template_info['attachment'] ?? '', $email_template_info['attachment_name'] ?? '', $data['data']);
+
+			$attachments = !empty($data['attachment'])
+				? (is_array($data['attachment']) ? $data['attachment'] : [$data['attachment']])
+				: [];
+			
+			$template_attachment  = self::_generateEmailAttachmentPDF($email_template_info['attachment'] ?? '', $email_template_info['attachment_name'] ?? '', $data['data']);
+
+			if (!empty($template_attachment)) {
+				$attachments[] = $template_attachment;
+			}
+
+			log_kb(['MessageTemplateAlert::Email_attachment' => $attachments]);
+
+			$attachments = array_values(array_filter($attachments, function($file) {
+				return !empty($file) && (strpos($file, 'http') === 0 || file_exists($file));
+			}));
+
 
 			self::email(
 				$email,
@@ -90,7 +108,7 @@ trait MessageTemplateAlert {
 				$message,
 				[],
 				$bcc,
-				$attachment,
+				$attachments,
 			);
 		}
 
