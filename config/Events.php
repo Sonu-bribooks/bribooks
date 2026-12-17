@@ -71,7 +71,7 @@ CI_Events::on('user_consent_audit_log', 'GenericEventListener_lib::userConsentAu
 CI_Events::on('event_signup', 'GenericEventListener_lib::eventSignup');
 CI_Events::on('event_update_site_grade', 'GenericEventListener_lib::eventUpdateSiteGrade');
 
-
+CI_Events::on('user_account_deleted', 'MessageTemplateListener_lib::userAccountDelete');
 CI_Events::on('user_otp', 'MessageTemplateListener_lib::userOtp');
 CI_Events::on('delivered_medallion_order', 'MessageTemplateListener_lib::deliveredMedallionOrder');
 CI_Events::on('after_delivered_medallion_order', 'MessageTemplateListener_lib::afterDeliveredMedallionOrder');

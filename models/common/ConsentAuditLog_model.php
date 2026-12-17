@@ -87,9 +87,6 @@ class ConsentAuditLog_model extends CI_Model {
 
 	public function delete($consent_audit_log_id = 0) {
 		$this->db->where('id', (int)$consent_audit_log_id);
-		$this->db->update('consent_audit_log',  [
-			'_deleted'		=> 1,
-			'date_deleted'	=> date('Y-m-d H:i:s'),
-		]);
+		$this->db->delete('consent_audit_log');
 	}
 }

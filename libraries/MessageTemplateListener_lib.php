@@ -460,4 +460,30 @@ final class MessageTemplateListener_lib {
 			'data'				=> $data['data'],
 		]);
 	}
+	
+	public static function userAccountDelete(...$params) {
+		list($data) = $params;
+
+		log_kb([
+			'Event::userAccountDelete' => [$params, $data]
+		]);
+
+		if (empty($data['email'])) return;
+
+		$CI =& get_instance();
+		$CI->load->model('Alert_model');
+
+		$formatted_data = [
+			'name'			=> $data['name'],
+		];
+		
+		$CI->Alert_model->genericMessageTemplate([
+			'id'			  	=> $data['user_id'],
+			'code'				=> 'user_account_deleted',
+			'email'		   		=> $data['email'],
+			'mobile'		  	=> $data['mobile'] ?? '',
+			'site_id'			=> $data['site_id'],
+			'data'				=> $formatted_data,
+		]);
+	}
 }

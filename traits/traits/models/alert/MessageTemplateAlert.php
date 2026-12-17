@@ -88,19 +88,16 @@ trait MessageTemplateAlert {
 			$attachments = !empty($data['attachment'])
 				? (is_array($data['attachment']) ? $data['attachment'] : [$data['attachment']])
 				: [];
-			
-			$template_attachment  = self::_generateEmailAttachmentPDF($email_template_info['attachment'] ?? '', $email_template_info['attachment_name'] ?? '', $data['data']);
+
+			$template_attachment = self::_generateEmailAttachmentPDF($email_template_info['attachment'] ?? '', $email_template_info['attachment_name'] ?? '', $data['data']);
 
 			if (!empty($template_attachment)) {
 				$attachments[] = $template_attachment;
 			}
 
-			log_kb(['MessageTemplateAlert::Email_attachment' => $attachments]);
-
 			$attachments = array_values(array_filter($attachments, function($file) {
 				return !empty($file) && (strpos($file, 'http') === 0 || file_exists($file));
 			}));
-
 
 			self::email(
 				$email,
@@ -181,12 +178,14 @@ trait MessageTemplateAlert {
 			in_array('sms', $includes)
 		) {
 			$sms_message = format_message_with_data($sms_template_info['message'], $data['data']);
+
 			log_kb(['sms::' => [
 				'mobile' 		=> $mobile,
 				'message' 		=> $sms_message,
 				'gateway' 		=> $sms_template_info['gateway'],
 				'template_id'	=> $sms_template_info['template_id'],
 			]]);
+
 			self::sms([
 				'mobile' 		=> $mobile,
 				'message' 		=> $sms_message,

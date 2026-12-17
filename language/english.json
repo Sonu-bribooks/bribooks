@@ -2012,5 +2012,8 @@
     "user_tags_add": "User tags add",
     "user_tag_added_successfully": "User tag added successfully",
     "user_tags_edit": "User tags edit",
-    "user_tag_edited_successfully": "User tag edited successfully"
+    "user_tag_edited_successfully": "User tag edited successfully",
+    "user_account_deleted": "User account deleted",
+    "add_blog": "Add blog",
+    "select_related": "Select related"
 }

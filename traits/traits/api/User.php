@@ -949,4 +949,59 @@ trait User {
 
 		$this->json['user']['beta_access'] = ['cart'];
 	}
+
+	public function deleteUserAccount() {
+		$this->form_validation->set_rules('comment', _l('comment'), 'trim|required|min_length[4]|max_length[1000]');
+
+		self::_runFormValidation();
+
+		if (!$this->json) {
+			$this->load->model('user/UserDeleted_model', 'user_deleted_model');
+			$this->load->library('user_agent');
+
+			$user_id	= $this->session->userdata('user_id') ?? 165585;
+
+			$student_info = $this->student_model->get($user_id);
+
+			if (empty($student_info)) {
+				$this->json['error'] = _li('Account details not found');
+				return;
+			}
+
+			$this->user_deleted_model->add([
+				'user_id'   	=> $user_id,
+				'name'      	=> trim($student_info['first_name'] . ' ' . $student_info['last_name']),
+				'email'     	=> $student_info['email'],
+				'mobile'     	=> $student_info['mobile'],
+				'comment'   	=> trim($this->input->post('comment')),
+				'ip'			=> $this->input->ip_address(),
+				'platform'		=> $this->agent->platform() ?: 'unknown',
+				'agent'			=> $this->agent->agent_string() ?: 'unknown',
+			]);
+
+			$this->student_model->delete($user_id);
+
+			$this->session->unset_userdata([
+				'user_id',
+				'user_email',
+				'user_mobile',
+				'user_role_id',
+				'user_role',
+				'user_name',
+				'user_site',
+				'shipping_address_id',
+				'user_address_id',
+			]);
+
+			CI_Events::trigger('user_account_deleted', [
+				'user_id'		=> $user_id,
+				'email' 		=> $student_info['email'],
+				'mobile' 		=> $student_info['mobile'],
+				'site_id'		=> strtolower($student_info['location']) != 'india' ? 2 : 1,
+				'name'			=> trim($student_info['first_name'] . ' ' . $student_info['last_name'])
+			]);
+
+			$this->json['success'] = _l('account_deleted');
+		}
+	}
 }
